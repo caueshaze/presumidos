@@ -142,6 +142,20 @@ export function usePublishEventVersion() {
   });
 }
 
+export function useSetEventTheme() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { eventId: string; themeKey: string | null }) =>
+      api.post<void>(`/admin/events/${input.eventId}/theme`, { themeKey: input.themeKey }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-events"] });
+      qc.invalidateQueries({ queryKey: ["custom-events"] });
+      qc.invalidateQueries({ queryKey: ["pools"] });
+      qc.invalidateQueries({ queryKey: ["pool"] });
+    },
+  });
+}
+
 export function useCreatePool() {
   const qc = useQueryClient();
   return useMutation({

@@ -1,0 +1,107 @@
+@layer base {
+  :root {
+    --color-border: 168 230 207;
+    --color-border-alpha: 0;
+    --color-primary-hover: 79 191 159;
+  }
+
+  .dark {
+    --color-border: 111 224 184;
+    --color-border-alpha: 0.1;
+    --color-primary-hover: 79 206 159;
+  }
+
+  :root[data-edition-theme="grammy"],
+  .dark[data-edition-theme="grammy"] {
+    --color-bg: 13 13 13;
+    --color-card: 25 23 20;
+    --color-mint: 232 213 163;
+    --color-mint-dark: 199 178 125;
+    --color-primary-hover: 232 213 163;
+    --color-yellow: 232 213 163;
+    --color-yellow-dark: 199 178 125;
+    --color-sky: 61 50 34;
+    --color-sky-dark: 199 178 125;
+    --color-border: 61 50 34;
+    --color-border-alpha: 1;
+    --color-ink: 245 235 221;
+    --color-ink-muted: 164 155 140;
+    --color-danger: 239 122 122;
+    --color-danger-bg: 58 26 26;
+    --color-success: 111 224 184;
+    --color-accent-fg: 13 13 13;
+    --color-secondary: 61 50 34;
+    --color-secondary-hover: 82 67 46;
+    --grad-from: 13 13 13;
+    --grad-to: 22 19 15;
+    --blob-1: 199 178 125;
+    --blob-1-alpha: 0.1;
+    --blob-2: 61 50 34;
+    --blob-2-alpha: 0.14;
+    --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.55);
+    --shadow-card-hover: 0 12px 34px rgba(0, 0, 0, 0.68);
+    color-scheme: dark;
+  }
+
+  :root[data-edition-theme="golden-globes"],
+  .dark[data-edition-theme="golden-globes"] {
+    --color-bg: 11 16 27;
+    --color-card: 21 29 45;
+    --color-mint: 232 203 112;
+    --color-mint-dark: 212 175 55;
+    --color-primary-hover: 232 203 112;
+    --color-yellow: 232 203 112;
+    --color-yellow-dark: 212 175 55;
+    --color-sky: 48 59 80;
+    --color-sky-dark: 212 175 55;
+    --color-border: 48 59 80;
+    --color-border-alpha: 1;
+    --color-ink: 244 235 221;
+    --color-ink-muted: 155 165 183;
+    --color-danger: 239 122 122;
+    --color-danger-bg: 58 26 32;
+    --color-success: 111 224 184;
+    --color-accent-fg: 11 16 27;
+    --color-secondary: 48 59 80;
+    --color-secondary-hover: 64 79 107;
+    --grad-from: 11 16 27;
+    --grad-to: 17 24 39;
+    --blob-1: 212 175 55;
+    --blob-1-alpha: 0.1;
+    --blob-2: 48 59 80;
+    --blob-2-alpha: 0.16;
+    --shadow-card: 0 8px 26px rgba(0, 0, 0, 0.55);
+    --shadow-card-hover: 0 12px 34px rgba(0, 0, 0, 0.68);
+    color-scheme: dark;
+  }
+
+  body,
+  header,
+  nav,
+  footer,
+  .bg-card,
+  button,
+  input,
+  select,
+  textarea {
+    transition:
+      background-color 240ms ease,
+      color 240ms ease,
+      border-color 240ms ease,
+      box-shadow 240ms ease;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    body,
+    header,
+    nav,
+    footer,
+    .bg-card,
+    button,
+    input,
+    select,
+    textarea {
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

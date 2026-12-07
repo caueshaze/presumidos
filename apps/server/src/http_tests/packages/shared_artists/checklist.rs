@@ -52,7 +52,7 @@ async fn checklist_manifest_reimport_and_invalid_json_are_atomic() {
     let ids_after: Vec<(String, String)> = sqlx::query_as("SELECT pi.id,o.id FROM prediction_items pi JOIN custom_question_options o ON o.item_id=pi.id WHERE pi.event_id=?1 ORDER BY o.sort_order")
         .bind(&event).fetch_all(crate::db::pool()).await.unwrap();
     assert_eq!(ids_before, ids_after);
-    let counts: (i64,i64,i64) = sqlx::query_as("SELECT (SELECT COUNT(*) FROM artists WHERE id=?1),(SELECT COUNT(*) FROM events WHERE slug=?2),(SELECT COUNT(*) FROM option_artists WHERE artist_id=?1)")
+    let counts: (i64,i64,i64) = sqlx::query_as("SELECT (SELECT COUNT(*) FROM catalog_entities WHERE id=?1),(SELECT COUNT(*) FROM events WHERE slug=?2),(SELECT COUNT(*) FROM option_entities WHERE entity_id=?1)")
         .bind(&artist).bind(&slug).fetch_one(crate::db::pool()).await.unwrap();
     assert_eq!(counts, (1, 1, 1));
 
@@ -74,7 +74,7 @@ async fn checklist_manifest_reimport_and_invalid_json_are_atomic() {
     )
     .await
     .is_err());
-    let (event_count, inserted): (i64,i64) = sqlx::query_as("SELECT (SELECT COUNT(*) FROM events WHERE slug=?1),(SELECT COUNT(*) FROM artists WHERE id=?2)")
+    let (event_count, inserted): (i64,i64) = sqlx::query_as("SELECT (SELECT COUNT(*) FROM events WHERE slug=?1),(SELECT COUNT(*) FROM catalog_entities WHERE id=?2)")
         .bind(&slug).bind(&bogus_artist).fetch_one(crate::db::pool()).await.unwrap();
     assert_eq!((event_count, inserted), (1, 0));
     let final_ids: Vec<(String,String)> = sqlx::query_as("SELECT pi.id,o.id FROM prediction_items pi JOIN custom_question_options o ON o.item_id=pi.id WHERE pi.event_id=?1 ORDER BY o.sort_order")

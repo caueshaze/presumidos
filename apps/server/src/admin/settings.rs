@@ -49,10 +49,6 @@ pub async fn load_admin_settings() -> Result<AdminSettings, ServerFnError> {
         .await?
         .unwrap_or_else(|| "0".to_string())
         == "1";
-    let closing_screen_enabled = value("closing_screen_enabled")
-        .await?
-        .unwrap_or_else(|| "0".to_string())
-        == "1";
     let featured_pool_id = value("featured_pool_id")
         .await?
         .filter(|value| !value.trim().is_empty());
@@ -104,7 +100,6 @@ pub async fn load_admin_settings() -> Result<AdminSettings, ServerFnError> {
         global_banner_enabled,
         global_banner_text,
         final_theme_enabled,
-        closing_screen_enabled,
         featured_pool_id,
         featured_pool,
     })
@@ -152,16 +147,10 @@ pub async fn save_admin_settings(
         sqlite_bool(settings.final_theme_enabled),
     )
     .await?;
-    set_app_setting(
-        db,
-        "closing_screen_enabled",
-        sqlite_bool(settings.closing_screen_enabled),
-    )
-    .await?;
     crate::security::append_audit_log(db, Some(&session.user_id), "admin_settings_updated", "app_settings", None, Some(&crate::security::client_ip(&headers)), serde_json::json!({
         "knockout_released": settings.knockout_released, "prediction_lock_minutes": settings.prediction_lock_minutes,
         "global_banner_enabled": settings.global_banner_enabled, "final_theme_enabled": settings.final_theme_enabled,
-        "closing_screen_enabled": settings.closing_screen_enabled, "featured_pool_id": settings.featured_pool_id,
+        "featured_pool_id": settings.featured_pool_id,
     })).await?;
     load_admin_settings().await
 }

@@ -23,6 +23,7 @@ pub(crate) struct PoolSummaryRow {
     pub(crate) event_kind: String,
     pub(crate) event_status: String,
     pub(crate) event_ends_at: Option<String>,
+    pub(crate) event_theme_key: Option<String>,
 }
 
 #[cfg(feature = "server")]
@@ -58,8 +59,18 @@ pub(crate) fn event_summary(
         cover_url: None,
         external_url: None,
         cover_asset_url: None,
+        theme_key: None,
         is_historical,
     }
+}
+
+#[cfg(feature = "server")]
+pub(crate) fn event_summary_with_theme(
+    mut summary: EventSummary,
+    theme_key: Option<String>,
+) -> EventSummary {
+    summary.theme_key = theme_key;
+    summary
 }
 
 #[cfg(feature = "server")]
@@ -173,6 +184,7 @@ pub(crate) struct InviteRecord {
     pub(crate) event_kind: String,
     pub(crate) event_status: String,
     pub(crate) event_ends_at: Option<String>,
+    pub(crate) event_theme_key: Option<String>,
     pub(crate) event_description: Option<String>,
     pub(crate) cover_url: Option<String>,
     pub(crate) cover_asset_id: Option<String>,
@@ -189,7 +201,7 @@ pub(crate) async fn resolve_invite(
     sqlx::query_as::<_, InviteRecord>(
         "SELECT p.id AS pool_id,p.event_id,p.name AS pool_name,p.created_by,p.description,p.visible_rules,p.join_closed_at,p.predictions_closed_at,p.closed_at,
                 v.name AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,
-                e.ends_at AS event_ends_at,v.description AS event_description,v.cover_url,v.cover_asset_id,
+                e.ends_at AS event_ends_at,e.theme_key AS event_theme_key,v.description AS event_description,v.cover_url,v.cover_asset_id,
                 u.username AS creator_display_name,
                 (SELECT COUNT(*) FROM pool_members pm2 WHERE pm2.pool_id=p.id) AS member_count,
                 COALESCE((SELECT MIN(pi.lock_at) FROM prediction_items pi

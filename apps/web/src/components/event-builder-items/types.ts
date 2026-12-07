@@ -6,6 +6,7 @@ export type Option = {
   label: string;
   imageUrl?: string | null;
   imageAssetUrl?: string | null;
+  visualEntityId?: string | null;
   artistIds?: string[];
   artists?: ArtistCredit[];
   artistImageUrl?: string | null;
@@ -15,6 +16,7 @@ export type Item = {
   id: string;
   kind: "single_choice" | "numeric" | "multiple_choice";
   title: string;
+  group?: string | null;
   lockAt: string;
   revealAt: string;
   tieBreakPriority?: number | null;
@@ -41,6 +43,8 @@ export type EventBuilderItemsProps = {
   editingItemId: string | null;
   itemTitleDraft: string;
   setItemTitleDraft: SetState<string>;
+  itemGroupDraft: string;
+  setItemGroupDraft: SetState<string>;
   itemLockDraft: string;
   setItemLockDraft: SetState<string>;
   editingOptionId: string | null;

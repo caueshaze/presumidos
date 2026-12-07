@@ -7,7 +7,7 @@ import { EventBuilderOfficialResult } from "./EventBuilderOfficialResult";
 import type { EventBuilderItemsProps, Item } from "./types";
 
 export function EventBuilderItemCard({ item, index, state }: { item: Item; index: number; state: EventBuilderItemsProps }) {
-  const { draft, editable, mediaEditable, busy, editingItemId, itemTitleDraft, setItemTitleDraft, itemLockDraft, setItemLockDraft, editingOptionId, optionLabelDraft, setOptionLabelDraft, openMediaOptionId, setOpenMediaOptionId, mediaDrafts, setMediaDrafts, openAddOptionItemId, setOpenAddOptionItemId, labels, setLabels, results, setResults, multipleResults, setMultipleResults, action, load, addOption, startItemEdit, cancelItemEdit, saveItemEdit, startOptionEdit, cancelOptionEdit, saveOptionLabel, saveOptionMedia } = state;
+  const { draft, editable, mediaEditable, busy, editingItemId, itemTitleDraft, setItemTitleDraft, itemGroupDraft, setItemGroupDraft, itemLockDraft, setItemLockDraft, editingOptionId, optionLabelDraft, setOptionLabelDraft, openMediaOptionId, setOpenMediaOptionId, mediaDrafts, setMediaDrafts, openAddOptionItemId, setOpenAddOptionItemId, labels, setLabels, results, setResults, multipleResults, setMultipleResults, action, load, addOption, startItemEdit, cancelItemEdit, saveItemEdit, startOptionEdit, cancelOptionEdit, saveOptionLabel, saveOptionMedia } = state;
 
   return (
     <Card>
@@ -21,12 +21,23 @@ export function EventBuilderItemCard({ item, index, state }: { item: Item; index
                     value={itemTitleDraft}
                     onChange={(event) => setItemTitleDraft(event.target.value)}
                   />
+                  <Input
+                    aria-label={`Grupo da pergunta ${item.title}`}
+                    placeholder="Grupo / seção (opcional)"
+                    value={itemGroupDraft}
+                    onChange={(event) => setItemGroupDraft(event.target.value)}
+                  />
                   <div className="grid gap-2">
                     <label className="text-sm text-ink-muted">Fecha palpites em<PtBrDateTimeInput value={itemLockDraft} onChange={setItemLockDraft} /></label>
                   </div>
                 </div>
               ) : (
                 <div>
+                  {item.group && (
+                    <span className="mb-1 inline-block rounded-pill bg-mint/15 px-2.5 py-0.5 text-xs font-semibold text-mint-dark">
+                      {item.group}
+                    </span>
+                  )}
                   <h2 className="text-xl">{item.title}</h2>
                   <p className="text-sm text-ink-muted">
                     {item.kind === "numeric"

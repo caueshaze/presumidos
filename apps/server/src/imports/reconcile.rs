@@ -54,8 +54,8 @@ pub async fn reconcile(
                     "Tipo de pergunta incompatível.",
                 ));
             }
-            sqlx::query("UPDATE prediction_items SET title=?2,description=?3,lock_at=?4,reveal_at=?5,sort_order=?6,tie_break_priority=?7,updated_at=datetime('now') WHERE id=?1")
-                .bind(&id).bind(&item.title).bind(&item.description).bind(&item.lock_at).bind(&item.reveal_at).bind(order as i64).bind(item.tie_break_priority).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_item_update",e))?;
+            sqlx::query("UPDATE prediction_items SET title=?2,category_group=?3,description=?4,lock_at=?5,reveal_at=?6,sort_order=?7,tie_break_priority=?8,updated_at=datetime('now') WHERE id=?1")
+                .bind(&id).bind(&item.title).bind(&item.group).bind(&item.description).bind(&item.lock_at).bind(&item.reveal_at).bind(order as i64).bind(item.tie_break_priority).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_item_update",e))?;
             id
         } else {
             if item.kind != "single_choice" {
@@ -64,8 +64,8 @@ pub async fn reconcile(
                 ));
             }
             let id = uuid::Uuid::new_v4().to_string();
-            sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,description,lock_at,reveal_at,sort_order,tie_break_priority,status) VALUES(?1,?2,?3,?4,'single_choice',?5,?6,?7,?8,?9,?10,'open')")
-                .bind(&id).bind(event_id).bind(version_id).bind(&item.external_key).bind(&item.title).bind(&item.description).bind(&item.lock_at).bind(&item.reveal_at).bind(order as i64).bind(item.tie_break_priority).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_item_insert",e))?;
+            sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,category_group,description,lock_at,reveal_at,sort_order,tie_break_priority,status) VALUES(?1,?2,?3,?4,'single_choice',?5,?6,?7,?8,?9,?10,?11,'open')")
+                .bind(&id).bind(event_id).bind(version_id).bind(&item.external_key).bind(&item.title).bind(&item.group).bind(&item.description).bind(&item.lock_at).bind(&item.reveal_at).bind(order as i64).bind(item.tie_break_priority).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_item_insert",e))?;
             sqlx::query("INSERT INTO custom_questions(item_id,points) VALUES(?1,1)")
                 .bind(&id)
                 .execute(&mut **tx)
@@ -172,14 +172,14 @@ async fn replace_option_data(
     } else {
         None
     };
-    sqlx::query("UPDATE custom_question_options SET label=?2,image_url=?3,image_asset_id=?4,updated_at=datetime('now') WHERE id=?1").bind(id).bind(&option.label).bind(&option.image_url).bind(asset_id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_option_update",e))?;
-    sqlx::query("DELETE FROM option_artists WHERE option_id=?1")
+    sqlx::query("UPDATE custom_question_options SET label=?2,image_url=?3,image_asset_id=?4,visual_entity_id=?5,updated_at=datetime('now') WHERE id=?1").bind(id).bind(&option.label).bind(&option.image_url).bind(asset_id).bind(&option.visual_entity_id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_option_update",e))?;
+    sqlx::query("DELETE FROM option_entities WHERE option_id=?1")
         .bind(id)
         .execute(&mut **tx)
         .await
         .map_err(|e| crate::security::internal_error("bulk_artists_clear", e))?;
     for (order, artist) in manifest::option_participants(option).iter().enumerate() {
-        sqlx::query("INSERT INTO option_artists(option_id,artist_id,sort_order) VALUES(?1,?2,?3)")
+        sqlx::query("INSERT INTO option_entities(option_id,entity_id,sort_order) VALUES(?1,?2,?3)")
             .bind(id)
             .bind(&artist.artist_id)
             .bind(order as i64)
@@ -188,7 +188,7 @@ async fn replace_option_data(
             .map_err(|e| crate::security::internal_error("bulk_artist_link", e))?;
         for role in &artist.roles {
             sqlx::query(
-                "INSERT INTO option_artist_roles(option_id,artist_id,role) VALUES(?1,?2,?3)",
+                "INSERT INTO option_entity_roles(option_id,entity_id,role) VALUES(?1,?2,?3)",
             )
             .bind(id)
             .bind(&artist.artist_id)

@@ -13,7 +13,8 @@ mod results;
 
 #[cfg(feature = "server")]
 pub use admin::{
-    create_match, delete_match, set_knockout_released, update_match_schedule, update_match_teams,
+    create_match, create_match_for_event, delete_match, ensure_match_belongs_to_event,
+    set_knockout_released, update_match_schedule, update_match_teams,
 };
 #[cfg(feature = "server")]
 pub use lifecycle::is_knockout_released;

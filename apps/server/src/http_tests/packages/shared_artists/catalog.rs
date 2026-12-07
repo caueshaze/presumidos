@@ -201,7 +201,7 @@ async fn shared_artists_catalog_revisions_and_manifest_flow() {
     )
     .await;
     assert!(result.is_err());
-    let name: (String,) = sqlx::query_as("SELECT name FROM artists WHERE id=?1")
+    let name: (String,) = sqlx::query_as("SELECT name FROM catalog_entities WHERE id=?1")
         .bind(&a)
         .fetch_one(crate::db::pool())
         .await
@@ -267,7 +267,7 @@ async fn shared_artists_catalog_revisions_and_manifest_flow() {
         .await
         .unwrap();
     let new_option: (String,) = sqlx::query_as("SELECT o.id FROM custom_question_options o JOIN prediction_items i ON i.id=o.item_id WHERE i.event_version_id=?1 AND i.title='Escolha' AND o.label='A'").bind(&working).fetch_one(crate::db::pool()).await.unwrap();
-    sqlx::query("DELETE FROM option_artists WHERE option_id=?1")
+    sqlx::query("DELETE FROM option_entities WHERE option_id=?1")
         .bind(&new_option.0)
         .execute(crate::db::pool())
         .await

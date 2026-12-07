@@ -127,7 +127,7 @@ pub fn parse_and_validate(bytes: &str) -> Result<CustomEventManifest, String> {
     if m.schema_version > CURRENT_SCHEMA_VERSION {
         return Err("Este manifesto usa uma versão ainda não suportada.".into());
     }
-    if !matches!(m.schema_version, 1 | 2 | 3 | CURRENT_SCHEMA_VERSION) {
+    if !matches!(m.schema_version, 1 | 2 | 3 | 4 | CURRENT_SCHEMA_VERSION) {
         return Err("Versão de manifesto inválida.".into());
     }
     if m.schema_version == 1

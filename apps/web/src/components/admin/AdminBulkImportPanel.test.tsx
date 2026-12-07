@@ -73,3 +73,65 @@ it("rejeita JSON inválido sem chamar a prévia", async () => {
   expect(await screen.findByText(/JSON inválido/)).toBeTruthy();
   expect(post).not.toHaveBeenCalled();
 });
+
+it("lê documentos V2 com entities, group, kind e visualEntityKey", async () => {
+  const v2Text = JSON.stringify({
+    format: "presumidos.bulk-import",
+    schemaVersion: 2,
+    event: { key: "globo-2027", name: "Globo de Ouro 2027", lockAt: "2027-01-10T20:00:00Z", revealAt: "2027-01-10T20:00:00Z" },
+    entities: [
+      { key: "fernanda", name: "Fernanda Torres", kind: "person" },
+      { key: "ainda-estou-aqui", name: "Ainda Estou Aqui", kind: "movie" },
+    ],
+    categories: [{
+      key: "best-actress",
+      name: "Melhor Atriz",
+      group: "Cinema",
+      options: [{
+        key: "fernanda-ainda-estou-aqui",
+        name: "Fernanda Torres",
+        visualEntityKey: "fernanda",
+        entities: [{ key: "fernanda", roles: ["actor"] }, { key: "ainda-estou-aqui", roles: ["work"] }],
+      }],
+    }],
+  });
+  post.mockResolvedValueOnce({
+    ...resolved,
+    artistCount: 2,
+    projectedManifest: {
+      name: "Globo de Ouro 2027",
+      entities: [
+        { id: "id-f", name: "Fernanda Torres", kind: "person", imageUrl: null },
+        { id: "id-m", name: "Ainda Estou Aqui", kind: "movie", imageUrl: null },
+      ],
+      items: [{
+        externalKey: "best-actress",
+        title: "Melhor Atriz",
+        group: "Cinema",
+        kind: "single_choice",
+        options: [{
+          externalKey: "fernanda-ainda-estou-aqui",
+          label: "Fernanda Torres",
+          visualEntityId: "id-f",
+          entities: [{ entityId: "id-f", roles: ["actor"] }, { entityId: "id-m", roles: ["work"] }],
+        }],
+      }],
+    },
+    artistWrites: [
+      { key: "fernanda", artist: { id: "id-f", name: "Fernanda Torres", kind: "person", imageUrl: null }, create: true, update: false },
+      { key: "ainda-estou-aqui", artist: { id: "id-m", name: "Ainda Estou Aqui", kind: "movie", imageUrl: null }, create: true, update: false },
+    ],
+  });
+  render(<AdminBulkImportPanel onOpen={() => {}} />);
+  fireEvent.click(screen.getByText("Importador universal de eventos"));
+  upload(v2Text);
+  await screen.findByText("Arquivo: arquivo.json");
+  fireEvent.click(screen.getByText("Resolver identidades e divergências"));
+  expect(screen.getByText(/Pessoa/)).toBeTruthy();
+  expect(screen.getByText(/Filme/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Gerar prévia" }));
+  await screen.findByText("Estrutura e créditos após a importação");
+  fireEvent.click(screen.getByText("Estrutura e créditos após a importação"));
+  expect(screen.getByText(/\[Cinema\]/)).toBeTruthy();
+  expect(screen.getByText(/Fernanda Torres \(Atuação, imagem principal\) · Ainda Estou Aqui \(Obra\)/)).toBeTruthy();
+});

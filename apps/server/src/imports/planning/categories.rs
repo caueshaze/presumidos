@@ -38,6 +38,7 @@ fn change(changes: &mut Vec<PlanChange>, kind: &str, path: String, action: &str)
 fn option_artists(
     o: &mut CustomEventManifestOption,
     credits: &Field<Vec<BulkCredit>>,
+    visual_key: &Field<String>,
     resolved: &HashMap<String, ManifestArtist>,
 ) -> Result<(), String> {
     if let Field::Value(credits) = credits {
@@ -45,7 +46,7 @@ fn option_artists(
         for credit in credits {
             let artist = resolved
                 .get(&credit.key)
-                .ok_or_else(|| format!("Artista '{}' não resolvido.", credit.key))?;
+                .ok_or_else(|| format!("Entidade '{}' não resolvida.", credit.key))?;
             participants.push(OptionArtist {
                 artist_id: artist.id.clone(),
                 roles: credit.roles.clone(),
@@ -53,6 +54,25 @@ fn option_artists(
         }
         o.artist_ids.clear();
         o.artists = Some(participants);
+    }
+    match visual_key {
+        Field::Missing => {
+            if let Some(vid) = &o.visual_entity_id {
+                let kept = manifest::option_participants(o)
+                    .iter()
+                    .any(|p| &p.artist_id == vid);
+                if !kept {
+                    o.visual_entity_id = None;
+                }
+            }
+        }
+        Field::Null => o.visual_entity_id = None,
+        Field::Value(key) => {
+            let artist = resolved
+                .get(key.trim())
+                .ok_or_else(|| format!("Entidade visual '{}' não resolvida.", key))?;
+            o.visual_entity_id = Some(artist.id.clone());
+        }
     }
     Ok(())
 }
@@ -65,6 +85,7 @@ fn new_option(
         label: new_name(&input.name, "option.name")?,
         image_url: None,
         image_asset: None,
+        visual_entity_id: None,
         artist_ids: Vec::new(),
         artists: None,
         links: Vec::new(),
@@ -74,8 +95,14 @@ fn new_option(
         &mut result.image_asset,
         &input.image_url,
     );
-    option_artists(&mut result, &input.artists, resolved)?;
+    option_artists(&mut result, &input.entities, &input.visual_entity_key, resolved)?;
     Ok(result)
+}
+fn group_value(value: &Field<String>) -> Option<String> {
+    match value {
+        Field::Value(v) => Some(v.trim().to_string()).filter(|s| !s.is_empty()),
+        _ => None,
+    }
 }
 fn new_item(input: &BulkCategory, source: &BulkImport) -> Result<CustomEventManifestItem, String> {
     let lock = match &input.lock_at {
@@ -90,6 +117,7 @@ fn new_item(input: &BulkCategory, source: &BulkImport) -> Result<CustomEventMani
         external_key: input.key.clone(),
         kind: "single_choice".into(),
         title: new_name(&input.name, "category.name")?,
+        group: group_value(&input.group),
         description: None,
         lock_at: lock,
         reveal_at: reveal,
@@ -127,6 +155,11 @@ pub(super) fn categories(
         }
         if prior.is_some() && mode != ImportMode::CreateOnly {
             update_name(&mut item.title, &c.name);
+            match &c.group {
+                Field::Missing => {}
+                Field::Null => item.group = None,
+                Field::Value(_) => item.group = group_value(&c.group),
+            }
             if let Field::Value(v) = &c.lock_at {
                 item.lock_at = v.clone();
             }
@@ -162,7 +195,7 @@ pub(super) fn categories(
                 if original.is_some() {
                     update_name(&mut value.label, &o.name);
                     image(&mut value.image_url, &mut value.image_asset, &o.image_url);
-                    option_artists(&mut value, &o.artists, resolved)?;
+                    option_artists(&mut value, &o.entities, &o.visual_entity_key, resolved)?;
                     if Some(&value) != original {
                         change(changes, "option", format!("{}/{}", c.key, o.key), "update");
                     }

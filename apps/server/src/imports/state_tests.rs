@@ -70,7 +70,7 @@ async fn consistency_token_changes_when_catalog_or_target_changes() {
     .unwrap();
     assert_ne!(a, changed);
     let id = uuid::Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO artists(id,name) VALUES(?1,'Novo artista')")
+    sqlx::query("INSERT INTO catalog_entities(id,name) VALUES(?1,'Novo artista')")
         .bind(id)
         .execute(&mut *conn)
         .await

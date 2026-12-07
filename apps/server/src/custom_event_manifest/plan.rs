@@ -9,7 +9,7 @@ pub(crate) async fn artist_plan(
     let mut additions = Vec::new();
     let mut conflicts = Vec::new();
     for artist in &m.artists {
-        let row: Option<(String,Option<String>,Option<String>,Option<String>)> = sqlx::query_as("SELECT a.name,a.external_reference,a.image_url,s.sha256 FROM artists a LEFT JOIN assets s ON s.id=a.image_asset_id WHERE a.id=?1")
+        let row: Option<(String,String,Option<String>,Option<String>,Option<String>)> = sqlx::query_as("SELECT a.name,a.kind,a.external_reference,a.image_url,s.sha256 FROM catalog_entities a LEFT JOIN assets s ON s.id=a.image_asset_id WHERE a.id=?1")
             .bind(&artist.id).fetch_optional(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_artist_plan", e))?;
         match row {
             None => additions.push(ManifestDiffEntry {
@@ -17,15 +17,16 @@ pub(crate) async fn artist_plan(
                 path: format!("Artista '{}'", artist.name),
                 change: "será criado".into(),
             }),
-            Some((name, external, url, sha))
+            Some((name, kind, external, url, sha))
                 if name != artist.name
+                    || kind != artist.kind
                     || external != artist.external_reference
                     || url != artist.image_url
                     || sha.as_deref() != artist.image_asset.as_ref().map(|a| a.sha256.as_str()) =>
             {
                 conflicts.push(ManifestDiffEntry {
                     category: "blocked".into(),
-                    path: format!("Artista '{}' ({})", artist.name, artist.id),
+                    path: format!("Entidade '{}' ({})", artist.name, artist.id),
                     change: "cadastro global divergente".into(),
                 })
             }

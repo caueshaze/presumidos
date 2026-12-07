@@ -21,6 +21,8 @@ fn get(token: &str, path: String) -> Request<Body> {
 mod catalog;
 #[path = "shared_artists/checklist.rs"]
 mod checklist;
+#[path = "shared_artists/entities.rs"]
+mod entities;
 #[path = "shared_artists/image.rs"]
 mod image;
 #[path = "shared_artists/package.rs"]

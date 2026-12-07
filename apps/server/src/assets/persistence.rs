@@ -143,7 +143,7 @@ pub async fn remove_unreferenced_asset(sha256: &str) -> Result<bool, ServerFnErr
         return Ok(true);
     };
     let referenced: (i64,) = sqlx::query_as(
-        "SELECT EXISTS(SELECT 1 FROM events WHERE cover_asset_id=?1) OR EXISTS(SELECT 1 FROM event_versions WHERE cover_asset_id=?1) OR EXISTS(SELECT 1 FROM custom_question_options WHERE image_asset_id=?1) OR EXISTS(SELECT 1 FROM artists WHERE image_asset_id=?1)",
+        "SELECT EXISTS(SELECT 1 FROM events WHERE cover_asset_id=?1) OR EXISTS(SELECT 1 FROM event_versions WHERE cover_asset_id=?1) OR EXISTS(SELECT 1 FROM custom_question_options WHERE image_asset_id=?1) OR EXISTS(SELECT 1 FROM catalog_entities WHERE image_asset_id=?1)",
     )
     .bind(&asset_id.0)
     .fetch_one(&mut *tx)

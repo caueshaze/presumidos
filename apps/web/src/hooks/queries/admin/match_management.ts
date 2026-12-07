@@ -60,11 +60,13 @@ export function useSetMatchResult() {
   return useMutation({
     mutationFn: (vars: {
       matchId: string;
+      eventId?: string;
       homeScore: number;
       awayScore: number;
       knockout: KnockoutEntry;
     }) =>
       api.post<MatchRecord>(`/admin/matches/${vars.matchId}/result`, {
+        eventId: vars.eventId,
         homeScore: vars.homeScore,
         awayScore: vars.awayScore,
         knockout: vars.knockout,
@@ -117,6 +119,7 @@ export function useCreateMatch() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (vars: {
+      eventId?: string;
       homeTeam: string;
       awayTeam: string;
       phase: string;

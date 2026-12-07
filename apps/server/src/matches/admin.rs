@@ -86,8 +86,22 @@ fn normalize_knockout_match_input(
 }
 
 #[cfg(feature = "server")]
+#[allow(dead_code)]
 pub async fn create_match(
     token: String,
+    home_team: String,
+    away_team: String,
+    phase: String,
+    kickoff: String,
+    csrf_token: String,
+) -> Result<MatchRecord, ServerFnError> {
+    create_match_for_event(token, None, home_team, away_team, phase, kickoff, csrf_token).await
+}
+
+#[cfg(feature = "server")]
+pub async fn create_match_for_event(
+    token: String,
+    event_id: Option<String>,
     home_team: String,
     away_team: String,
     phase: String,
@@ -104,7 +118,26 @@ pub async fn create_match(
     let (phase, kickoff) = normalize_knockout_match_input(phase, kickoff)?;
     let id = Uuid::new_v4().to_string();
     let db = crate::db::pool();
-    let event_id = crate::events::world_cup_2026_event_id(db).await?;
+    let event_id = match event_id {
+        Some(value) if !value.trim().is_empty() => {
+            crate::security::validate_uuid("Edicao", &value)?;
+            let kind: Option<(String,)> = sqlx::query_as("SELECT kind FROM events WHERE id = ?1")
+                .bind(&value)
+                .fetch_optional(db)
+                .await
+                .map_err(|error| crate::security::internal_error("create_match_event_lookup", error))?;
+            match kind.as_ref().map(|(k,)| k.as_str()) {
+                Some("football") => value,
+                Some(_) => {
+                    return Err(crate::security::public_error(
+                        "A partida pertence apenas a edicoes de futebol.",
+                    ))
+                }
+                None => return Err(crate::security::public_error("Edicao nao encontrada.")),
+            }
+        }
+        _ => crate::events::world_cup_2026_event_id(db).await?,
+    };
     let event_version_id = ensure_football_working_revision(&event_id, &session.user_id).await?;
     let item_id = Uuid::new_v4().to_string();
     let mut tx = db
@@ -227,4 +260,31 @@ pub async fn delete_match(
     )
     .await?;
     Ok(())
+}
+
+#[cfg(feature = "server")]
+pub async fn ensure_match_belongs_to_event(
+    match_id: &str,
+    event_id: Option<&str>,
+) -> Result<(), ServerFnError> {
+    let Some(event_id) = event_id.filter(|v| !v.trim().is_empty()) else {
+        return Ok(());
+    };
+    crate::security::validate_match_id(match_id)?;
+    crate::security::validate_uuid("Edicao", event_id)?;
+    let db = crate::db::pool();
+    let row: Option<(String,)> = sqlx::query_as(
+        "SELECT pi.event_id FROM matches m JOIN prediction_items pi ON pi.id = m.prediction_item_id WHERE m.id = ?1",
+    )
+    .bind(match_id)
+    .fetch_optional(db)
+    .await
+    .map_err(|e| crate::security::internal_error("ensure_match_belongs_to_event", e))?;
+    match row {
+        Some((found_event_id,)) if found_event_id == event_id => Ok(()),
+        Some(_) => Err(crate::security::public_error(
+            "A partida nao pertence a edicao selecionada.",
+        )),
+        None => Err(crate::security::public_error("Partida nao encontrada.")),
+    }
 }

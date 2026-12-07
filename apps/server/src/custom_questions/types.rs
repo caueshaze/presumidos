@@ -4,6 +4,7 @@ pub(crate) struct QuestionRow {
     pub(crate) item_id: String,
     pub(crate) kind: String,
     pub(crate) title: String,
+    pub(crate) category_group: Option<String>,
     pub(crate) lock_at: String,
     pub(crate) reveal_at: String,
     pub(crate) sort_order: i64,

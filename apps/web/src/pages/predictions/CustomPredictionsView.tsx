@@ -46,13 +46,26 @@ export function CustomPredictionsView({ context }: { context: Record<string, any
               Erro ao carregar categorias: {(customQuestions.error as Error).message}
             </ErrorBanner>
           ) : (
-            questions.map((question: any, index: number) => question.kind === "numeric" ? (
-              <div id={`prediction-item-${question.itemId}`} key={question.itemId}><PredictionItemRenderer item={{ kind: "numeric", question, poolId: poolId!, index }} /></div>
-            ) : question.kind === "multiple_choice" ? (
-              <div id={`prediction-item-${question.itemId}`} key={question.itemId}><PredictionItemRenderer item={{ kind: "multiple_choice", question, poolId: poolId!, index }} /></div>
-            ) : (
-              <div id={`prediction-item-${question.itemId}`} key={question.itemId}><PredictionItemRenderer item={{ kind: "single_choice", question, poolId: poolId!, index }} /></div>
-            ))
+            questions.map((question: any, index: number) => {
+              const previousGroup = index > 0 ? (questions[index - 1]?.group ?? null) : null;
+              const showGroup = Boolean(question.group && question.group !== previousGroup);
+              return (
+                <div id={`prediction-item-${question.itemId}`} key={question.itemId} className="space-y-2">
+                  {showGroup && (
+                    <h2 className="pt-2 text-lg font-heading font-semibold text-mint-dark">
+                      {question.group}
+                    </h2>
+                  )}
+                  {question.kind === "numeric" ? (
+                    <PredictionItemRenderer item={{ kind: "numeric", question, poolId: poolId!, index }} />
+                  ) : question.kind === "multiple_choice" ? (
+                    <PredictionItemRenderer item={{ kind: "multiple_choice", question, poolId: poolId!, index }} />
+                  ) : (
+                    <PredictionItemRenderer item={{ kind: "single_choice", question, poolId: poolId!, index }} />
+                  )}
+                </div>
+              );
+            })
           )}
         </div>
       </PageShell>

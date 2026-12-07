@@ -24,7 +24,7 @@ pub async fn list_my_pools(token: String) -> Result<Vec<PoolSummary>, ServerFnEr
                 p.description,
                 p.visible_rules,
                 p.join_closed_at,p.predictions_closed_at,p.closed_at,p.reopened_at,
-                v.name AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at
+                v.name AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at,e.theme_key AS event_theme_key
          FROM pools p
          JOIN events e ON e.id = p.event_id
          JOIN event_versions v ON v.id = p.event_version_id
@@ -54,13 +54,16 @@ pub async fn list_my_pools(token: String) -> Result<Vec<PoolSummary>, ServerFnEr
             PoolSummary {
                 id: row.id,
                 event_id: row.event_id.clone(),
-                event: event_summary(
-                    row.event_id,
-                    row.event_name,
-                    row.event_slug,
-                    row.event_kind,
-                    row.event_status,
-                    row.event_ends_at,
+                event: event_summary_with_theme(
+                    event_summary(
+                        row.event_id,
+                        row.event_name,
+                        row.event_slug,
+                        row.event_kind,
+                        row.event_status,
+                        row.event_ends_at,
+                    ),
+                    row.event_theme_key,
                 ),
                 name: row.name,
                 invite_code: row.invite_code,
@@ -89,7 +92,7 @@ pub async fn dashboard_pools(token: String) -> Result<Vec<PoolDashboardSummary>,
                 (SELECT COUNT(*) FROM pool_members pm2 WHERE pm2.pool_id = p.id) AS member_count,
                 p.created_by,'' AS description,'' AS visible_rules,
                 p.join_closed_at,p.predictions_closed_at,p.closed_at,p.reopened_at,
-                COALESCE(v.name, e.name) AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at,
+                COALESCE(v.name, e.name) AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at,e.theme_key AS event_theme_key,
                 (SELECT COUNT(*) FROM predictions pr WHERE pr.pool_id = p.id AND pr.user_id = ?1) AS answered_count,
                 (SELECT COUNT(*) FROM prediction_items pi WHERE pi.event_version_id = COALESCE(p.event_version_id, e.current_published_version_id) OR (p.event_version_id IS NULL AND pi.event_id = p.event_id)) AS item_count
          FROM pools p
@@ -122,13 +125,16 @@ pub async fn dashboard_pools(token: String) -> Result<Vec<PoolDashboardSummary>,
                 pool: PoolSummary {
                     id: pool.id,
                     event_id: pool.event_id.clone(),
-                    event: event_summary(
-                        pool.event_id,
-                        pool.event_name,
-                        pool.event_slug,
-                        pool.event_kind,
-                        pool.event_status,
-                        pool.event_ends_at,
+                    event: event_summary_with_theme(
+                        event_summary(
+                            pool.event_id,
+                            pool.event_name,
+                            pool.event_slug,
+                            pool.event_kind,
+                            pool.event_status,
+                            pool.event_ends_at,
+                        ),
+                        pool.event_theme_key,
                     ),
                     name: pool.name,
                     invite_code: pool.invite_code,

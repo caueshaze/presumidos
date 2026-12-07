@@ -11,6 +11,7 @@ export interface EventSummary {
   coverUrl?: string | null;
   coverAssetUrl?: string | null;
   externalUrl?: string | null;
+  themeKey?: string | null;
 }
 export interface EventRecord {
   id: string;
@@ -28,6 +29,7 @@ export interface EventRecord {
   coverUrl?: string | null;
   coverAssetUrl?: string | null;
   externalUrl?: string | null;
+  themeKey?: string | null;
   poolCreationEnabled?: boolean;
   currentPublishedVersionId?: string | null;
   archivedAt?: string | null;
@@ -76,6 +78,7 @@ export interface CustomQuestionOption {
   sortOrder: number;
   imageUrl?: string | null;
   imageAssetUrl?: string | null;
+  visualEntityId?: string | null;
   artists?: ArtistCredit[];
   links?: OptionLink[];
   mediaSeen?: boolean;
@@ -115,6 +118,7 @@ export interface CustomQuestion {
   itemId: string;
   kind: "single_choice" | "numeric" | "multiple_choice";
   title: string;
+  group?: string | null;
   lockAt: string;
   revealAt: string;
   sortOrder: number;

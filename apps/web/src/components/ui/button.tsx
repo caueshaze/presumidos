@@ -8,7 +8,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          "bg-mint-dark text-accent-fg shadow-card hover:bg-mint-dark/90 hover:shadow-card-hover hover:-translate-y-0.5",
+          "bg-mint-dark text-accent-fg shadow-card hover:bg-[rgb(var(--color-primary-hover,var(--color-mint-dark))/0.92)] hover:shadow-card-hover hover:-translate-y-0.5",
         secondary:
           "bg-secondary text-ink shadow-card hover:bg-secondary-hover hover:shadow-card-hover hover:-translate-y-0.5",
         outline:

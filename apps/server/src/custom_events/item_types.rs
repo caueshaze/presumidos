@@ -1,7 +1,7 @@
 use crate::error::ServerFnError;
 use uuid::Uuid;
 
-use super::core::{owner, text, MAX_ITEMS};
+use super::core::{optional_group, owner, text, MAX_ITEMS};
 
 pub async fn add_numeric_item(
     token: String,
@@ -15,8 +15,29 @@ pub async fn add_numeric_item(
     max_value: Option<String>,
     csrf: String,
 ) -> Result<String, ServerFnError> {
+    add_numeric_item_with_group(
+        token, event_id, title, None, lock_at, reveal_at, decimal_places, unit_label, min_value,
+        max_value, csrf,
+    )
+    .await
+}
+
+pub async fn add_numeric_item_with_group(
+    token: String,
+    event_id: String,
+    title: String,
+    group: Option<String>,
+    lock_at: String,
+    reveal_at: String,
+    decimal_places: i64,
+    unit_label: Option<String>,
+    min_value: Option<String>,
+    max_value: Option<String>,
+    csrf: String,
+) -> Result<String, ServerFnError> {
     let (_, db, version_id) = owner(token, &event_id, Some(csrf)).await?;
     let title = text("Pergunta", title, 240)?;
+    let group = optional_group(group)?;
     crate::custom_event_manifest::validate_single_choice_timing(
         &title, "builder", &lock_at, &reveal_at,
     )
@@ -61,7 +82,7 @@ pub async fn add_numeric_item(
         .begin()
         .await
         .map_err(|e| crate::security::internal_error("numeric_builder_begin", e))?;
-    sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,lock_at,reveal_at,sort_order,status) VALUES(?1,?2,?3,?4,'numeric',?5,?6,?7,?8,'open')").bind(&id).bind(&event_id).bind(&version_id).bind(format!("builder-{}",Uuid::new_v4())).bind(title).bind(lock_at).bind(reveal_at).bind(order.0).execute(&mut *tx).await.map_err(|e|crate::security::internal_error("numeric_builder_item",e))?;
+    sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,category_group,lock_at,reveal_at,sort_order,status) VALUES(?1,?2,?3,?4,'numeric',?5,?6,?7,?8,?9,'open')").bind(&id).bind(&event_id).bind(&version_id).bind(format!("builder-{}",Uuid::new_v4())).bind(title).bind(group).bind(lock_at).bind(reveal_at).bind(order.0).execute(&mut *tx).await.map_err(|e|crate::security::internal_error("numeric_builder_item",e))?;
     sqlx::query("INSERT INTO numeric_questions(item_id,decimal_places,unit_label,min_value_scaled,max_value_scaled) VALUES(?1,?2,?3,?4,?5)").bind(&id).bind(decimal_places).bind(unit_label).bind(min).bind(max).execute(&mut *tx).await.map_err(|e|crate::security::internal_error("numeric_builder_question",e))?;
     tx.commit()
         .await
@@ -78,8 +99,26 @@ pub async fn add_multiple_choice_item(
     max_selections: Option<i64>,
     csrf: String,
 ) -> Result<String, ServerFnError> {
+    add_multiple_choice_item_with_group(
+        token, event_id, title, None, lock_at, reveal_at, min_selections, max_selections, csrf,
+    )
+    .await
+}
+
+pub async fn add_multiple_choice_item_with_group(
+    token: String,
+    event_id: String,
+    title: String,
+    group: Option<String>,
+    lock_at: String,
+    reveal_at: String,
+    min_selections: i64,
+    max_selections: Option<i64>,
+    csrf: String,
+) -> Result<String, ServerFnError> {
     let (_, db, version_id) = owner(token, &event_id, Some(csrf)).await?;
     let title = text("Pergunta", title, 240)?;
+    let group = optional_group(group)?;
     crate::custom_event_manifest::validate_single_choice_timing(
         &title, "builder", &lock_at, &reveal_at,
     )
@@ -112,7 +151,7 @@ pub async fn add_multiple_choice_item(
         .begin()
         .await
         .map_err(|e| crate::security::internal_error("multiple_choice_builder_begin", e))?;
-    sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,lock_at,reveal_at,sort_order,status) VALUES(?1,?2,?3,?4,'multiple_choice',?5,?6,?7,?8,'open')").bind(&id).bind(&event_id).bind(&version_id).bind(format!("builder-{}",Uuid::new_v4())).bind(title).bind(lock_at).bind(reveal_at).bind(order.0).execute(&mut *tx).await.map_err(|e|crate::security::internal_error("multiple_choice_builder_item",e))?;
+    sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,category_group,lock_at,reveal_at,sort_order,status) VALUES(?1,?2,?3,?4,'multiple_choice',?5,?6,?7,?8,?9,'open')").bind(&id).bind(&event_id).bind(&version_id).bind(format!("builder-{}",Uuid::new_v4())).bind(title).bind(group).bind(lock_at).bind(reveal_at).bind(order.0).execute(&mut *tx).await.map_err(|e|crate::security::internal_error("multiple_choice_builder_item",e))?;
     sqlx::query("INSERT INTO multiple_choice_questions(item_id,min_selections,max_selections) VALUES(?1,?2,?3)").bind(&id).bind(min_selections).bind(max_selections).execute(&mut *tx).await.map_err(|e|crate::security::internal_error("multiple_choice_builder_question",e))?;
     tx.commit()
         .await

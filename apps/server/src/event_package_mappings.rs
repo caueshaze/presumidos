@@ -9,6 +9,7 @@ pub struct PackageMappings {
     pub format: String,
     pub schema_version: u32,
     pub events: Vec<String>,
+    #[serde(default, alias = "entities")]
     pub artists: Vec<ArtistMapping>,
     pub categories: Vec<CategoryMapping>,
     pub options: Vec<OptionMapping>,
@@ -17,6 +18,7 @@ pub struct PackageMappings {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct ArtistMapping {
     pub external_key: String,
+    #[serde(alias = "entityId")]
     pub artist_id: String,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -122,7 +124,7 @@ pub async fn export(
     .await
     .map_err(err)?;
     let artists: Vec<(String, String)> = sqlx::query_as(
-        "SELECT k.external_key,k.artist_id FROM import_artist_keys k ORDER BY k.external_key",
+        "SELECT k.external_key,k.entity_id FROM import_entity_keys k ORDER BY k.external_key",
     )
     .fetch_all(&mut *conn)
     .await
@@ -199,7 +201,7 @@ pub async fn conflicts(
     }
     for a in &m.artists {
         let existing: Option<String> =
-            sqlx::query_scalar("SELECT artist_id FROM import_artist_keys WHERE external_key=?1")
+            sqlx::query_scalar("SELECT entity_id FROM import_entity_keys WHERE external_key=?1")
                 .bind(&a.external_key)
                 .fetch_optional(&mut *conn)
                 .await
@@ -250,7 +252,7 @@ pub async fn insert(
         sqlx::query("INSERT INTO import_event_keys(external_key,event_id) VALUES(?1,?2) ON CONFLICT DO NOTHING").bind(k).bind(event_id).execute(&mut *conn).await.map_err(err)?;
     }
     for a in &m.artists {
-        sqlx::query("INSERT INTO import_artist_keys(external_key,artist_id) VALUES(?1,?2) ON CONFLICT DO NOTHING").bind(&a.external_key).bind(&a.artist_id).execute(&mut *conn).await.map_err(err)?;
+        sqlx::query("INSERT INTO import_entity_keys(external_key,entity_id) VALUES(?1,?2) ON CONFLICT DO NOTHING").bind(&a.external_key).bind(&a.artist_id).execute(&mut *conn).await.map_err(err)?;
     }
     for c in &m.categories {
         sqlx::query("INSERT INTO import_category_keys(event_id,external_key,item_key) VALUES(?1,?2,?3) ON CONFLICT DO NOTHING").bind(event_id).bind(&c.external_key).bind(&c.item_key).execute(&mut *conn).await.map_err(err)?;

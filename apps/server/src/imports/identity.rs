@@ -8,6 +8,7 @@ use std::collections::{HashMap, HashSet};
 #[serde(rename_all = "camelCase")]
 pub struct ArtistDecision {
     pub action: String,
+    #[serde(alias = "entityId")]
     pub artist_id: Option<String>,
     pub on_conflict: Option<String>,
 }
@@ -15,7 +16,7 @@ pub struct ArtistDecision {
 #[serde(rename_all = "camelCase")]
 pub struct Decisions {
     pub event_id: Option<String>,
-    #[serde(default)]
+    #[serde(default, alias = "entities")]
     pub artists: HashMap<String, ArtistDecision>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -40,10 +41,11 @@ pub async fn resolve_artists(
     mode: ImportMode,
     decisions: &Decisions,
 ) -> Result<IdentityPlan, crate::error::ServerFnError> {
-    let rows:Vec<(String,String,Option<String>,Option<String>,Option<String>,Option<String>)>=sqlx::query_as("SELECT a.id,a.name,a.external_reference,a.image_url,s.sha256,s.media_type FROM artists a LEFT JOIN assets s ON s.id=a.image_asset_id ORDER BY a.id").fetch_all(&mut *conn).await.map_err(|e|crate::security::internal_error("bulk_catalogue",e))?;
+    let source = adapt_v1_to_v2(source);
+    let rows:Vec<(String,String,String,Option<String>,Option<String>,Option<String>,Option<String>)>=sqlx::query_as("SELECT a.id,a.name,a.kind,a.external_reference,a.image_url,s.sha256,s.media_type FROM catalog_entities a LEFT JOIN assets s ON s.id=a.image_asset_id ORDER BY a.id").fetch_all(&mut *conn).await.map_err(|e|crate::security::internal_error("bulk_catalogue",e))?;
     let catalog: HashMap<String, ManifestArtist> = rows
         .into_iter()
-        .map(|(id, name, external_reference, image_url, sha, media)| {
+        .map(|(id, name, kind, external_reference, image_url, sha, media)| {
             let asset = sha.zip(media).map(|(sha256, media_type)| AssetReference {
                 kind: "asset".into(),
                 sha256,
@@ -54,6 +56,7 @@ pub async fn resolve_artists(
                 ManifestArtist {
                     id,
                     name,
+                    kind,
                     external_reference,
                     image_url,
                     image_asset: asset,
@@ -62,7 +65,7 @@ pub async fn resolve_artists(
         })
         .collect();
     let aliases: HashMap<String, String> = sqlx::query_as::<_, (String, String)>(
-        "SELECT external_key,artist_id FROM import_artist_keys ORDER BY external_key",
+        "SELECT external_key,entity_id FROM import_entity_keys ORDER BY external_key",
     )
     .fetch_all(&mut *conn)
     .await
@@ -81,28 +84,28 @@ pub async fn resolve_artists(
         })
         .flatten()
         .filter_map(|o| {
-            if let Field::Value(artists) = &o.artists {
-                Some(artists)
+            if let Field::Value(entities) = &o.entities {
+                Some(entities)
             } else {
                 None
             }
         })
         .flatten()
-        .map(|artist| artist.key.clone())
+        .map(|entity| entity.key.clone())
         .collect();
     let mut plan = IdentityPlan::default();
     for unused in source
-        .artists
+        .entities
         .iter()
         .filter(|a| !referenced.contains(&a.key))
     {
         plan.warnings
-            .push(format!("Artista '{}' não usado será ignorado.", unused.key));
+            .push(format!("Entidade '{}' não usada será ignorada.", unused.key));
     }
     let mut keys: Vec<_> = referenced.into_iter().collect();
     keys.sort();
     for key in keys {
-        let input = source.artists.iter().find(|a| a.key == key);
+        let input = source.entities.iter().find(|a| a.key == key);
         let decision = decisions.artists.get(&key);
         let mapped = aliases.get(&key);
         let selected = if let Some(id) = mapped {
@@ -111,7 +114,7 @@ pub async fn resolve_artists(
                 .is_some_and(|chosen| chosen != id)
             {
                 plan.conflicts
-                    .push(format!("Chave '{key}' já está vinculada a outro artista."));
+                    .push(format!("Chave '{key}' já está vinculada a outra entidade."));
                 continue;
             }
             Some(id.clone())
@@ -123,13 +126,16 @@ pub async fn resolve_artists(
         if let Some(id) = selected {
             let Some(current) = catalog.get(&id) else {
                 plan.conflicts
-                    .push(format!("Artista da chave '{key}' não existe."));
+                    .push(format!("Entidade da chave '{key}' não existe."));
                 continue;
             };
             let mut next = current.clone();
             if let Some(input) = input {
                 if let Field::Value(name) = &input.name {
                     next.name = name.trim().to_string();
+                }
+                if let Field::Value(kind) = &input.kind {
+                    next.kind = kind.trim().to_lowercase();
                 }
                 match &input.image_url {
                     Field::Missing => {}
@@ -149,7 +155,7 @@ pub async fn resolve_artists(
             });
             if different && mode == ImportMode::CreateOnly {
                 plan.warnings
-                    .push(format!("Diferenças do artista '{key}' serão ignoradas."));
+                    .push(format!("Diferenças da entidade '{key}' serão ignoradas."));
                 next = current.clone();
             } else if different
                 && !accept
@@ -157,7 +163,7 @@ pub async fn resolve_artists(
                     .is_some_and(|d| d.action == "keep" || d.on_conflict.as_deref() == Some("keep"))
             {
                 plan.conflicts.push(format!(
-                    "Artista '{key}' possui dados divergentes; escolha manter ou aceitar."
+                    "Entidade '{key}' possui dados divergentes; escolha manter ou aceitar."
                 ));
                 continue;
             } else if different && !accept {
@@ -169,7 +175,7 @@ pub async fn resolve_artists(
                 .any(|w| w.artist.id == id && w.artist != next)
             {
                 plan.conflicts.push(format!(
-                    "Chaves de importação associadas ao artista '{id}' solicitam dados diferentes."
+                    "Chaves de importação associadas à entidade '{id}' solicitam dados diferentes."
                 ));
                 continue;
             }
@@ -183,31 +189,35 @@ pub async fn resolve_artists(
         } else {
             let Some(input) = input else {
                 plan.conflicts.push(format!(
-                    "Artista '{key}' não está no catálogo nem no arquivo."
+                    "Entidade '{key}' não está no catálogo nem no arquivo."
                 ));
                 continue;
             };
             let Field::Value(name) = &input.name else {
                 plan.conflicts
-                    .push(format!("Artista novo '{key}' exige nome."));
+                    .push(format!("Entidade nova '{key}' exige nome."));
                 continue;
+            };
+            let kind = match &input.kind {
+                Field::Value(v) => v.trim().to_lowercase(),
+                _ => "person".into(),
             };
             let similar = catalog
                 .values()
-                .any(|a| a.name.to_lowercase() == name.trim().to_lowercase());
+                .any(|a| a.kind == kind && a.name.to_lowercase() == name.trim().to_lowercase());
             if similar && decision.is_none() {
                 plan.conflicts.push(format!(
-                    "Artista '{key}' tem nome semelhante; escolha vincular ou criar."
+                    "Entidade '{key}' tem nome semelhante; escolha vincular ou criar."
                 ));
                 continue;
             }
             if similar {
                 plan.warnings
-                    .push(format!("Artista '{key}' pode ser duplicado."));
+                    .push(format!("Entidade '{key}' pode ser duplicada."));
             }
             if decision.is_some_and(|d| d.action != "create") {
                 plan.conflicts
-                    .push(format!("Decisão inválida para artista '{key}'."));
+                    .push(format!("Decisão inválida para entidade '{key}'."));
                 continue;
             }
             let image_url = match &input.image_url {
@@ -217,6 +227,7 @@ pub async fn resolve_artists(
             let artist = ManifestArtist {
                 id: uuid::Uuid::new_v4().to_string(),
                 name: name.trim().to_string(),
+                kind,
                 external_reference: None,
                 image_url,
                 image_asset: None,

@@ -1,99 +1,131 @@
 // @ts-nocheck
 type AdminPanelProps = Record<string, any>;
 
+type ThemeMode = "default" | "featured";
+
+function getThemeMode(draft: Record<string, any>): ThemeMode {
+  return draft.finalThemeEnabled ? "featured" : "default";
+}
+
 export function AdminSettingsPanel(props: AdminPanelProps) {
   const {
-    tab, setTab, overview, adminUsers, adminPools, adminMatches, selectedMatchAudit,
-    selectedUserPools, breakdown, audit, poolReports, settingsDraft, knockoutReleased,
-    recalcAll, recalcMatch, setMatchResult, setMatchFinished, blockUser, unblockUser,
-    invalidateSessions, triggerPasswordReset, sendPushToUser, sendPushBroadcast,
-    addPoolMember, removePoolMember, saveSettings, updatePoolReportStatus,
-    selectedMatch, selectedUser, selectedPoolId, selectedPoolMembers, availablePoolUsers,
-    selectedUserId, selectedPoolUserToAdd, setSelectedPoolUserToAdd,
-    resultHome, setResultHome, resultAway, setResultAway, penHome, setPenHome, penAway, setPenAway,
-    overrideExpiry, setOverrideExpiry, overrideReason, setOverrideReason,
-    pushTitle, setPushTitle, pushBody, setPushBody, pushUrl, setPushUrl, pushSuccess,
-    adminPushPending, runAdminAction, handleSaveResult, handleSendPushToSelectedUser,
-    handleSendPushBroadcast, handleReopenPrediction, formatKickoff, formatSelectionLabel,
-    MetricCard, TextArea, Button, Card, Label, Select, Input, CheckCircle2, Clock3,
-    Flag, Lock, Send, TimerReset, Trophy, Users, Eye, EyeOff, reportCategoryLabels,
-    reportStatusLabels, reportStatusOptions,
+    tab,
+    adminPools,
+    settingsDraft,
+    setSettingsDraft,
+    recalcAll,
+    saveSettings,
+    runAdminAction,
+    TextArea,
+    Button,
+    Card,
+    Label,
+    Select,
+    Trophy,
   } = props;
-  return <>
-      {tab === "settings" && settingsDraft && (
-        <Card className="mt-6">
-          <h2 className="text-2xl">Configurações operacionais</h2>
-          <div className="mt-5 grid gap-4 md:grid-cols-2">
-            <div className="flex items-center justify-between gap-2 rounded-md border border-mint/20 bg-card/60 px-3 py-2 text-sm">
-              <span className="flex items-center gap-2 font-semibold text-ink">
-                {knockoutReleased ? (
-                  <Eye className="h-4 w-4 text-mint-dark" />
-                ) : (
-                  <EyeOff className="h-4 w-4 text-yellow-dark" />
-                )}
-                Mata-mata {knockoutReleased ? "liberado" : "oculto"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setTab("matches")}
-                className="font-semibold text-mint-dark underline-offset-4 hover:underline"
-              >
-                Gerenciar em Jogos
-              </button>
-            </div>
-            <div>
-              <Label>Fechar palpites antes do jogo (min)</Label>
-              <Input
-                value={String(settingsDraft.predictionLockMinutes)}
-                onChange={(e) => setSettingsDraft((v) => (v ? { ...v, predictionLockMinutes: Number(e.target.value) || 0 } : v))}
-              />
-            </div>
-            <label className="flex items-start gap-3 rounded-2xl border border-yellow-dark/35 bg-yellow/15 px-4 py-3 text-sm text-ink md:col-span-2">
-              <input
-                type="checkbox"
-                checked={settingsDraft.finalThemeEnabled}
-                onChange={(e) =>
-                  setSettingsDraft((v) => (v ? { ...v, finalThemeEnabled: e.target.checked } : v))
-                }
-                className="mt-0.5"
-              />
-              <span><span className="block font-heading text-base font-semibold">Ativar tema do bolão em destaque</span><span className="mt-1 block text-ink-muted">Aplica uma edição visual neutra quando houver um bolão em destaque configurado.</span></span>
-            </label>
-            <label className="flex items-start gap-3 rounded-2xl border border-mint-dark/25 bg-mint/10 px-4 py-3 text-sm text-ink md:col-span-2">
-              <input
-                type="checkbox"
-                checked={settingsDraft.closingScreenEnabled}
-                onChange={(e) =>
-                  setSettingsDraft((v) => (v ? { ...v, closingScreenEnabled: e.target.checked } : v))
-                }
-                className="mt-0.5"
-              />
-              <span><span className="block font-heading text-base font-semibold">Destacar encerramento da edição</span><span className="mt-1 block text-ink-muted">Usa o bolão em destaque como referência visual, independente do tipo de evento.</span></span>
-            </label>
-            <div className="md:col-span-2"><Label htmlFor="featured-pool-id">ID do bolão em destaque</Label><Input id="featured-pool-id" value={settingsDraft.featuredPoolId ?? ""} onChange={(e) => setSettingsDraft((v) => v ? { ...v, featuredPoolId: e.target.value || null } : v)} placeholder="Opcional — um bolão explicitamente divulgado pelo admin" /><p className="mt-1 text-xs text-ink-muted">O destaque mostra contexto do bolão mesmo para quem ainda não participa; regras de entrada continuam valendo.</p></div>
-            <label className="flex items-center gap-2 text-sm font-semibold text-ink md:col-span-2">
-              <input
-                type="checkbox"
-                checked={settingsDraft.globalBannerEnabled}
-                onChange={(e) => setSettingsDraft((v) => (v ? { ...v, globalBannerEnabled: e.target.checked } : v))}
-              />
-              Exibir mensagem global para usuários
-            </label>
-            <div className="md:col-span-2">
-              <Label>Mensagem global</Label>
-              <TextArea
-                value={settingsDraft.globalBannerText}
-                onChange={(e) => setSettingsDraft((v) => (v ? { ...v, globalBannerText: e.target.value } : v))}
-                placeholder="Ex.: sincronização externa pausada durante manutenção"
-              />
-            </div>
+
+  if (tab !== "settings" || !settingsDraft) return null;
+
+  const themeMode = getThemeMode(settingsDraft);
+
+  const handleThemeChange = (mode: ThemeMode) => {
+    setSettingsDraft((v) => (v ? { ...v, finalThemeEnabled: mode === "featured" } : v));
+  };
+
+  return (
+    <Card className="mt-6">
+      <h2 className="text-2xl">Configurações operacionais</h2>
+      <p className="mt-1 text-sm text-ink-muted">
+        Aparência global, bolão em destaque, avisos para participantes e manutenção avançada.
+      </p>
+
+      <div className="mt-5 grid gap-5 md:grid-cols-2">
+        <div>
+          <Label htmlFor="platform-theme-mode">Tema visual da plataforma</Label>
+          <Select
+            id="platform-theme-mode"
+            value={themeMode}
+            onChange={(e) => handleThemeChange(e.target.value as ThemeMode)}
+          >
+            <option value="default">Padrão Presumidos</option>
+            <option value="featured">Bolão em destaque (banner + tema especial)</option>
+          </Select>
+          <p className="mt-1 text-xs text-ink-muted">
+            O tema especial e o banner de destaque são exibidos quando há um bolão selecionado ao lado.
+          </p>
+        </div>
+
+        <div>
+          <Label htmlFor="featured-pool-id">Bolão em destaque</Label>
+          <Select
+            id="featured-pool-id"
+            value={settingsDraft.featuredPoolId ?? ""}
+            onChange={(e) =>
+              setSettingsDraft((v) => (v ? { ...v, featuredPoolId: e.target.value || null } : v))
+            }
+          >
+            <option value="">Nenhum bolão selecionado</option>
+            {(adminPools.data ?? []).map((pool) => (
+              <option key={pool.id} value={pool.id}>
+                {pool.name} · {pool.eventName}
+              </option>
+            ))}
+          </Select>
+          <p className="mt-1 text-xs text-ink-muted">
+            Divulga o contexto do bolão no topo do site; as regras de entrada continuam valendo.
+          </p>
+        </div>
+
+        <div className="md:col-span-2 rounded-2xl border border-mint/20 bg-card/60 p-4">
+          <label className="flex items-center gap-2 text-sm font-semibold text-ink">
+            <input
+              type="checkbox"
+              checked={settingsDraft.globalBannerEnabled}
+              onChange={(e) =>
+                setSettingsDraft((v) => (v ? { ...v, globalBannerEnabled: e.target.checked } : v))
+              }
+            />
+            Exibir aviso global no topo do site
+          </label>
+          <div className="mt-3">
+            <Label htmlFor="global-banner-text">Mensagem do aviso global</Label>
+            <TextArea
+              id="global-banner-text"
+              value={settingsDraft.globalBannerText}
+              onChange={(e) =>
+                setSettingsDraft((v) => (v ? { ...v, globalBannerText: e.target.value } : v))
+              }
+              placeholder="Ex.: Palpites do Globo de Ouro abertos até domingo às 20h."
+            />
           </div>
-          <div className="mt-5">
-            <Button onClick={() => runAdminAction(() => saveSettings.mutateAsync(settingsDraft))}>
-              Salvar configurações
-            </Button>
-          </div>
-        </Card>
-      )}
-  </>;
+        </div>
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <Button onClick={() => runAdminAction(() => saveSettings.mutateAsync(settingsDraft))}>
+          Salvar configurações
+        </Button>
+      </div>
+
+      <div className="mt-6 border-t border-mint/15 pt-5">
+        <h3 className="text-base font-semibold text-ink">Operações avançadas de pontuação</h3>
+        <p className="mt-1 text-xs text-ink-muted">
+          Para recalcular uma competição ou premiação específica, acesse Edições → Gerenciar edição. O recálculo global reprocessa todas as edições da plataforma.
+        </p>
+        <Button
+          variant="outline"
+          className="mt-3"
+          disabled={recalcAll.isPending}
+          onClick={() => {
+            if (window.confirm("Recalcular a pontuação global de TODAS as edições da plataforma?")) {
+              void runAdminAction(() => recalcAll.mutateAsync());
+            }
+          }}
+        >
+          <Trophy className="h-4 w-4" />
+          {recalcAll.isPending ? "Recalculando..." : "Recalcular tudo (global)"}
+        </Button>
+      </div>
+    </Card>
+  );
 }

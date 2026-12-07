@@ -21,14 +21,19 @@ mod options;
 #[path = "custom_events/publication.rs"]
 mod publication;
 
-pub(crate) use core::{owner, slugify};
+pub(crate) use core::{normalize_theme_key, owner, slugify};
 pub(crate) use credits::artist_credits;
 pub use core::{BuilderDraft, BuilderItem, BuilderOption, BuilderOptionLink, BuilderVersion};
 pub use deletion::{delete, delete_admin};
-pub use draft::{available, create, get, mine};
+pub use draft::{available, create, create_with_theme, get, mine};
 pub use draft_view::draft;
-pub use item_types::{add_multiple_choice_item, add_numeric_item};
-pub use items::{add_item, delete_item, move_item, update_item};
-pub use metadata::update_metadata;
+pub use item_types::{
+    add_multiple_choice_item, add_multiple_choice_item_with_group, add_numeric_item,
+    add_numeric_item_with_group,
+};
+pub use items::{
+    add_item, add_item_with_group, delete_item, move_item, update_item_with_group,
+};
+pub use metadata::{update_metadata, update_metadata_with_theme};
 pub use options::{add_option, delete_option, move_option, update_option, update_option_media};
 pub use publication::publish;

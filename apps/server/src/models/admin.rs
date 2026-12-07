@@ -4,6 +4,10 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct AdminOverview {
+    pub active_events: i64,
+    pub total_events: i64,
+    pub prediction_count: i64,
+    pub open_reports_count: i64,
     pub scheduled_matches: i64,
     pub finalized_matches: i64,
     pub overdue_matches: i64,
@@ -50,6 +54,22 @@ pub struct AdminPredictionRow {
     pub locked: bool,
     pub missing: bool,
     pub override_info: Option<PredictionReopenOverride>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminCustomPredictionRow {
+    pub user_id: String,
+    pub username: String,
+    pub pool_id: String,
+    pub pool_name: String,
+    pub item_id: String,
+    pub item_title: String,
+    pub item_kind: String,
+    pub lock_at: String,
+    pub summary: Option<String>,
+    pub locked: bool,
+    pub missing: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -150,8 +170,6 @@ pub struct AdminSettings {
     pub global_banner_text: String,
     /// Edição visual global "A Grande Final: Espanha x Argentina".
     pub final_theme_enabled: bool,
-    /// Tela de encerramento da Copa para participantes.
-    pub closing_screen_enabled: bool,
     /// Pool explicitamente autorizado pelo admin para aparecer no destaque global.
     pub featured_pool_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

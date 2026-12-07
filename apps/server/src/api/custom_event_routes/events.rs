@@ -12,11 +12,12 @@ pub(crate) async fn custom_event_create(
     Json(body): Json<CreateEventBody>,
 ) -> ApiResult<impl IntoResponse> {
     Ok(Json(
-        crate::custom_events::create(
+        crate::custom_events::create_with_theme(
             String::new(),
             body.name,
             body.starts_at,
             body.ends_at,
+            body.theme_key,
             csrf_header(&headers),
         )
         .await?,
@@ -33,7 +34,7 @@ pub(crate) async fn custom_event_update(
     headers: HeaderMap,
     Json(body): Json<UpdateEventBody>,
 ) -> ApiResult<StatusCode> {
-    crate::custom_events::update_metadata(
+    crate::custom_events::update_metadata_with_theme(
         String::new(),
         id,
         body.name,
@@ -42,6 +43,7 @@ pub(crate) async fn custom_event_update(
         body.description,
         body.cover_url,
         body.external_url,
+        body.theme_key,
         csrf_header(&headers),
     )
     .await?;
@@ -60,7 +62,7 @@ pub(crate) async fn custom_event_add_item(
     Json(body): Json<CreateItemBody>,
 ) -> ApiResult<impl IntoResponse> {
     Ok(Json(
-        json!({"id":crate::custom_events::add_item(String::new(),id,body.title,body.lock_at,body.reveal_at,csrf_header(&headers)).await?}),
+        json!({"id":crate::custom_events::add_item_with_group(String::new(),id,body.title,body.group,body.lock_at,body.reveal_at,csrf_header(&headers)).await?}),
     ))
 }
 pub(crate) async fn custom_event_add_numeric_item(
@@ -69,7 +71,7 @@ pub(crate) async fn custom_event_add_numeric_item(
     Json(body): Json<CreateNumericItemBody>,
 ) -> ApiResult<impl IntoResponse> {
     Ok(Json(
-        json!({"id":crate::custom_events::add_numeric_item(String::new(),id,body.title,body.lock_at,body.reveal_at,body.decimal_places,body.unit_label,body.min_value,body.max_value,csrf_header(&headers)).await?}),
+        json!({"id":crate::custom_events::add_numeric_item_with_group(String::new(),id,body.title,body.group,body.lock_at,body.reveal_at,body.decimal_places,body.unit_label,body.min_value,body.max_value,csrf_header(&headers)).await?}),
     ))
 }
 pub(crate) async fn custom_event_add_multiple_choice_item(
@@ -78,7 +80,7 @@ pub(crate) async fn custom_event_add_multiple_choice_item(
     Json(body): Json<CreateMultipleChoiceItemBody>,
 ) -> ApiResult<impl IntoResponse> {
     Ok(Json(
-        json!({"id":crate::custom_events::add_multiple_choice_item(String::new(),id,body.title,body.lock_at,body.reveal_at,body.min_selections,body.max_selections,csrf_header(&headers)).await?}),
+        json!({"id":crate::custom_events::add_multiple_choice_item_with_group(String::new(),id,body.title,body.group,body.lock_at,body.reveal_at,body.min_selections,body.max_selections,csrf_header(&headers)).await?}),
     ))
 }
 pub(crate) async fn custom_event_add_option(
@@ -95,11 +97,12 @@ pub(crate) async fn custom_event_update_item(
     headers: HeaderMap,
     Json(body): Json<UpdateItemBody>,
 ) -> ApiResult<StatusCode> {
-    crate::custom_events::update_item(
+    crate::custom_events::update_item_with_group(
         String::new(),
         id,
         item_id,
         body.title,
+        body.group,
         body.lock_at,
         body.reveal_at,
         csrf_header(&headers),

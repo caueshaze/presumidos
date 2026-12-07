@@ -151,9 +151,10 @@ pub async fn preview(request: PreviewRequest, actor: &str) -> Result<BulkPreview
         None
     };
     let resolved_source = resolve_option_keys(&mut tx, event_id.as_deref(), &source).await?;
+    let adapted_source = adapt_v1_to_v2(&resolved_source);
     // Existing options are completely ignored in create-only mode, including
-    // their supplied credits. Do not create or resolve unused artists for them.
-    let mut identity_source = resolved_source.clone();
+    // their supplied credits. Do not create or resolve unused entities for them.
+    let mut identity_source = adapted_source.clone();
     if request.mode == ImportMode::CreateOnly {
         if let Some(existing) = &current {
             for category in &mut identity_source.categories {
@@ -176,13 +177,14 @@ pub async fn preview(request: PreviewRequest, actor: &str) -> Result<BulkPreview
     let mut warnings = identities.warnings;
     if request.mode == ImportMode::CreateOnly {
         if let Some(existing) = &current {
-            for category in &resolved_source.categories {
+            for category in &adapted_source.categories {
                 if let Some(item) = existing
                     .items
                     .iter()
                     .find(|i| i.external_key == category.key)
                 {
                     if !matches!(category.name, Field::Missing)
+                        || !matches!(category.group, Field::Missing)
                         || !matches!(category.lock_at, Field::Missing)
                         || !matches!(category.reveal_at, Field::Missing)
                     {
@@ -209,21 +211,7 @@ pub async fn preview(request: PreviewRequest, actor: &str) -> Result<BulkPreview
     if !matches!(source.event.year, Field::Missing) {
         warnings.push("event.year não será armazenado nesta versão.".into());
     }
-    if source
-        .artists
-        .iter()
-        .any(|a| !matches!(a.kind, Field::Missing))
-    {
-        warnings.push("artist.kind não será armazenado nesta versão.".into());
-    }
-    if source
-        .categories
-        .iter()
-        .any(|c| !matches!(c.group, Field::Missing))
-    {
-        warnings.push("category.group não será armazenado nesta versão.".into());
-    }
-    let option_count = source
+    let option_count = adapted_source
         .categories
         .iter()
         .map(|c| {

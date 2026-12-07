@@ -155,21 +155,7 @@ pub fn router() -> Router {
         .route("/predictions/reopened", get(my_prediction_overrides))
         .route("/scoring/my-points", get(my_match_points))
         .route("/admin/overview", get(admin_overview))
-        .route(
-            "/admin/artists",
-            get(admin_artists).post(admin_artist_create),
-        )
-        .route("/admin/artists/{id}/update", post(admin_artist_update))
-        .route("/admin/artists/{id}/delete", post(admin_artist_delete))
-        .route("/admin/artists/{id}/image", post(admin_artist_image_upload))
-        .route(
-            "/admin/artists/{id}/image/remove",
-            post(admin_artist_image_remove),
-        )
-        .route(
-            "/admin/events/{event_id}/items/{item_id}/options/{option_id}/artists",
-            post(admin_option_artists),
-        )
+        .merge(catalog_routes())
         .route(
             "/admin/events/bulk-import/preview",
             post(admin_bulk_preview).layer(axum::extract::DefaultBodyLimit::max(
@@ -218,6 +204,9 @@ pub fn router() -> Router {
             post(admin_package_apply),
         )
         .route("/admin/events/{event_id}/finish", post(admin_finish_event))
+        .route("/admin/events/{event_id}/theme", post(admin_event_theme))
+        .route("/admin/events/{event_id}/recalculate", post(admin_recalculate_event))
+        .route("/admin/events/{event_id}/custom-predictions", get(admin_custom_predictions))
         .route("/admin/matches", get(admin_matches).post(create_match))
         .route("/admin/matches/{id}/audit", get(admin_match_audit))
         .route("/admin/matches/{id}/result", post(set_match_result))
@@ -279,4 +268,23 @@ pub fn router() -> Router {
         )
         .route("/leaderboard", get(leaderboard))
         .fallback(api_not_found)
+}
+
+fn catalog_routes() -> Router {
+    Router::new()
+        .route("/admin/artists", get(admin_artists).post(admin_artist_create))
+        .route("/admin/artists/{id}/update", post(admin_artist_update))
+        .route("/admin/artists/{id}/delete", post(admin_artist_delete))
+        .route("/admin/artists/{id}/image", post(admin_artist_image_upload))
+        .route("/admin/artists/{id}/image/remove", post(admin_artist_image_remove))
+        .route("/admin/events/{event_id}/items/{item_id}/options/{option_id}/artists", post(admin_option_artists))
+        .route("/admin/catalog-entities", get(admin_artists).post(admin_artist_create))
+        .route("/admin/catalog-entities/{id}/update", post(admin_artist_update))
+        .route("/admin/catalog-entities/{id}/delete", post(admin_artist_delete))
+        .route("/admin/catalog-entities/{id}/image", post(admin_artist_image_upload))
+        .route("/admin/catalog-entities/{id}/image/remove", post(admin_artist_image_remove))
+        .route("/admin/catalog-entities/tmdb/status", get(admin_tmdb_status))
+        .route("/admin/catalog-entities/tmdb/search", post(admin_tmdb_search))
+        .route("/admin/catalog-entities/tmdb/apply", post(admin_tmdb_apply))
+        .route("/admin/events/{event_id}/items/{item_id}/options/{option_id}/entities", post(admin_option_artists))
 }

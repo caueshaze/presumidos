@@ -14,6 +14,7 @@ pub struct EventSummary {
     pub cover_url: Option<String>,
     pub cover_asset_url: Option<String>,
     pub external_url: Option<String>,
+    pub theme_key: Option<String>,
     /// Estado de apresentação calculado pelo lifecycle do Event. Não cria uma
     /// cópia histórica do Pool: os mesmos registros continuam sendo lidos.
     pub is_historical: bool,
@@ -62,6 +63,7 @@ pub struct Event {
     pub cover_asset_id: Option<String>,
     pub cover_asset_url: Option<String>,
     pub external_url: Option<String>,
+    pub theme_key: Option<String>,
     pub pool_creation_enabled: bool,
     pub current_published_version_id: Option<String>,
     pub archived_at: Option<String>,
@@ -90,6 +92,7 @@ pub struct AdminEventRecord {
     pub cover_url: Option<String>,
     pub cover_asset_url: Option<String>,
     pub external_url: Option<String>,
+    pub theme_key: Option<String>,
     pub pool_creation_enabled: bool,
     pub current_published_version_id: Option<String>,
     pub archived_at: Option<String>,

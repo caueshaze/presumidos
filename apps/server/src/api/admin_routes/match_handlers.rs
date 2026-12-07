@@ -8,6 +8,7 @@ pub(crate) async fn set_match_result(
     headers: HeaderMap,
     Json(body): Json<MatchResultBody>,
 ) -> ApiResult<impl IntoResponse> {
+    crate::matches::ensure_match_belongs_to_event(&match_id, body.event_id.as_deref()).await?;
     let updated = crate::matches::set_match_result(
         String::new(),
         match_id,
@@ -64,8 +65,9 @@ pub(crate) async fn create_match(
     headers: HeaderMap,
     Json(body): Json<MatchScheduleBody>,
 ) -> ApiResult<impl IntoResponse> {
-    let created = crate::matches::create_match(
+    let created = crate::matches::create_match_for_event(
         String::new(),
+        body.event_id,
         body.home_team,
         body.away_team,
         body.phase,

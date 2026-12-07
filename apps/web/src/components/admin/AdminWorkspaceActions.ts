@@ -5,7 +5,7 @@ import { isKnockout } from "@/lib/utils";
 
 export function createAdminWorkspaceActions(context: Record<string, any>) {
   const {
-    selectedUser, setPushSuccess, setError, runAdminAction, sendPushToUser, sendPushBroadcast,
+    selectedEventId, selectedUser, setPushSuccess, setError, runAdminAction, sendPushToUser, sendPushBroadcast,
     selectedMatch, resultHome, resultAway, penHome, penAway, setMatchResult,
     setCreateMatchError, setCreateMatchSuccess, newMatchHome, newMatchAway, newMatchDate,
     newMatchTime, newMatchPhase, createMatch, setNewMatchHome, setNewMatchAway, setNewMatchDate,
@@ -113,6 +113,7 @@ const handleSaveResult = async () => {
   await runAdminAction(() =>
     setMatchResult.mutateAsync({
       matchId: selectedMatch.matchRecord.id,
+      eventId: selectedEventId || undefined,
       homeScore: home,
       awayScore: away,
       knockout: {
@@ -150,6 +151,7 @@ const handleCreateMatch = async () => {
   try {
     await runAdminAction(() =>
       createMatch.mutateAsync({
+        eventId: selectedEventId || undefined,
         homeTeam: newMatchHome.trim(),
         awayTeam: newMatchAway.trim(),
         phase: newMatchPhase,

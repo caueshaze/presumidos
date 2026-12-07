@@ -1,21 +1,26 @@
 import { useEffect } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { usePublicSettings } from "@/hooks/queries";
+import { useContextualEditionTheme } from "@/hooks/useContextualEditionTheme";
 import { syncThemeColor } from "@/hooks/useTheme";
 import { FinaleBanner } from "./FinaleBanner";
 import { Navbar } from "./Navbar";
 
 export function Layout() {
   const settings = usePublicSettings();
+  const editionThemeKey = useContextualEditionTheme();
   const showBanner =
     settings.data?.globalBannerEnabled && settings.data.globalBannerText.trim().length > 0;
-  const finalThemeEnabled = settings.data?.finalThemeEnabled === true && !!settings.data?.featuredPool;
+  const finalThemeEnabled =
+    !editionThemeKey &&
+    settings.data?.finalThemeEnabled === true &&
+    !!settings.data?.featuredPool;
   const featuredPool = settings.data?.featuredPool;
 
   useEffect(() => {
     document.documentElement.classList.toggle("final-theme", finalThemeEnabled);
     syncThemeColor();
-  }, [finalThemeEnabled]);
+  }, [finalThemeEnabled, editionThemeKey]);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -43,6 +48,12 @@ export function Layout() {
             Contato
           </Link>
         </div>
+        <section aria-label="Créditos TMDB" className="mt-3 flex flex-col items-center gap-2 text-center">
+          <a href="https://www.themoviedb.org" target="_blank" rel="noreferrer" aria-label="The Movie Database">
+            <img src="https://www.themoviedb.org/assets/2/v4/logos/blue_short.svg" alt="TMDB" className="h-5 w-auto" />
+          </a>
+          <p className="text-xs">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        </section>
       </footer>
     </div>
   );

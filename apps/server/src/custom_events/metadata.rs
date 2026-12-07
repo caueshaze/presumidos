@@ -1,7 +1,8 @@
 use crate::error::ServerFnError;
 
-use super::core::text;
+use super::core::{normalize_theme_key, text};
 
+#[allow(dead_code)]
 pub async fn update_metadata(
     token: String,
     event_id: String,
@@ -11,6 +12,25 @@ pub async fn update_metadata(
     description: Option<String>,
     cover_url: Option<String>,
     external_url: Option<String>,
+    csrf: String,
+) -> Result<(), ServerFnError> {
+    update_metadata_with_theme(
+        token, event_id, name, starts_at, ends_at, description, cover_url, external_url, None, csrf,
+    )
+    .await
+}
+
+#[allow(clippy::too_many_arguments)]
+pub async fn update_metadata_with_theme(
+    token: String,
+    event_id: String,
+    name: String,
+    starts_at: Option<String>,
+    ends_at: Option<String>,
+    description: Option<String>,
+    cover_url: Option<String>,
+    external_url: Option<String>,
+    theme_key: Option<String>,
     csrf: String,
 ) -> Result<(), ServerFnError> {
     let session = crate::auth::require_user(&token).await?;
@@ -56,12 +76,14 @@ pub async fn update_metadata(
     let external_url =
         crate::custom_event_manifest::validate_optional_http_url(external_url, "externalUrl")
             .map_err(crate::security::public_error)?;
+    let theme_key = normalize_theme_key(theme_key)?;
     let version_id =
         crate::custom_event_manifest::ensure_working_revision(&event_id, &session.user_id).await?;
-    sqlx::query("UPDATE events SET starts_at=?2,ends_at=?3,updated_at=datetime('now') WHERE id=?1")
+    sqlx::query("UPDATE events SET starts_at=?2,ends_at=?3,theme_key=?4,updated_at=datetime('now') WHERE id=?1")
         .bind(&event_id)
         .bind(&starts_at)
         .bind(&ends_at)
+        .bind(&theme_key)
         .execute(db)
         .await
         .map_err(|e| crate::security::internal_error("event_update_metadata", e))?;

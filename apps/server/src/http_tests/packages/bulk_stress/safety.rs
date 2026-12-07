@@ -12,7 +12,7 @@ pub async fn run(stage: &str, first: &str, second: &str) {
         assert_ne!(a.is_ok(), b.is_ok(), "exatamente uma aplicação deve vencer");
         let loser = if let Err(e) = a { e } else { b.unwrap_err() };
         assert!(loser.message().contains("destino mudou"), "{loser}");
-        let count:(i64,i64,i64)=sqlx::query_as("SELECT (SELECT COUNT(*) FROM import_event_keys WHERE external_key='stress-event'),(SELECT COUNT(*) FROM import_artist_keys WHERE external_key='artist-a'),(SELECT COUNT(*) FROM events WHERE slug='stress-event')").fetch_one(crate::db::pool()).await.unwrap();
+        let count:(i64,i64,i64)=sqlx::query_as("SELECT (SELECT COUNT(*) FROM import_event_keys WHERE external_key='stress-event'),(SELECT COUNT(*) FROM import_entity_keys WHERE external_key='artist-a'),(SELECT COUNT(*) FROM events WHERE slug='stress-event')").fetch_one(crate::db::pool()).await.unwrap();
         assert_eq!(count, (1, 1, 1));
     } else if stage == "same_revision" {
         let first_version = import(first, &small()).await;
@@ -47,7 +47,7 @@ pub async fn run(stage: &str, first: &str, second: &str) {
     } else if stage == "catalog" {
         import(first, &small()).await;
         let plan = make_plan(first, &small()).await;
-        sqlx::query("UPDATE artists SET name='Alterado' WHERE id=(SELECT artist_id FROM import_artist_keys WHERE external_key='artist-a')").execute(crate::db::pool()).await.unwrap();
+        sqlx::query("UPDATE catalog_entities SET name='Alterado' WHERE id=(SELECT entity_id FROM import_entity_keys WHERE external_key='artist-a')").execute(crate::db::pool()).await.unwrap();
         let error = imports::apply(request(&plan), first).await.unwrap_err();
         assert!(error.message().contains("destino mudou"), "{error}");
     } else {
@@ -55,7 +55,7 @@ pub async fn run(stage: &str, first: &str, second: &str) {
         let plan = make_plan(first, &data).await;
         sqlx::raw_sql("CREATE TRIGGER fail_bulk_test BEFORE INSERT ON custom_question_options WHEN NEW.external_key='b' BEGIN SELECT RAISE(ABORT,'falha injetada'); END;").execute(crate::db::pool()).await.unwrap();
         assert!(imports::apply(request(&plan), first).await.is_err());
-        let counts:(i64,i64,i64,i64,i64,i64)=sqlx::query_as("SELECT (SELECT COUNT(*) FROM events WHERE slug='stress-event'),(SELECT COUNT(*) FROM artists WHERE name='Artista A'),(SELECT COUNT(*) FROM import_event_keys),(SELECT COUNT(*) FROM import_artist_keys),(SELECT COUNT(*) FROM audit_logs WHERE action='bulk_event_imported'),(SELECT COUNT(*) FROM import_plans WHERE consumed_at IS NOT NULL)").fetch_one(crate::db::pool()).await.unwrap();
+        let counts:(i64,i64,i64,i64,i64,i64)=sqlx::query_as("SELECT (SELECT COUNT(*) FROM events WHERE slug='stress-event'),(SELECT COUNT(*) FROM catalog_entities WHERE name='Artista A'),(SELECT COUNT(*) FROM import_event_keys),(SELECT COUNT(*) FROM import_entity_keys),(SELECT COUNT(*) FROM audit_logs WHERE action='bulk_event_imported'),(SELECT COUNT(*) FROM import_plans WHERE consumed_at IS NOT NULL)").fetch_one(crate::db::pool()).await.unwrap();
         assert_eq!(counts, (0, 0, 0, 0, 0, 0));
         sqlx::query("DROP TRIGGER fail_bulk_test")
             .execute(crate::db::pool())

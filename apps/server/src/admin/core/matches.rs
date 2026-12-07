@@ -1,8 +1,21 @@
 use super::*;
 use crate::{error::ServerFnError, models::*};
 
+#[allow(dead_code)]
 pub async fn list_admin_matches(
     token: String,
+    phase: Option<String>,
+    group_name: Option<String>,
+    date: Option<String>,
+    status: Option<String>,
+    origin: Option<String>,
+) -> Result<Vec<AdminMatchRecord>, ServerFnError> {
+    list_admin_matches_for_event(token, None, phase, group_name, date, status, origin).await
+}
+
+pub async fn list_admin_matches_for_event(
+    token: String,
+    event_id: Option<String>,
     phase: Option<String>,
     group_name: Option<String>,
     date: Option<String>,
@@ -13,6 +26,13 @@ pub async fn list_admin_matches(
 
     crate::security::apply_security_headers();
     require_admin(&token).await?;
+    let event_id = match event_id {
+        Some(value) if !value.trim().is_empty() => {
+            crate::security::validate_uuid("Edicao", &value)?;
+            Some(value)
+        }
+        _ => None,
+    };
     let db = crate::db::pool();
 
     let rows = sqlx::query_as::<_, AdminMatchRow>(
@@ -21,8 +41,11 @@ pub async fn list_admin_matches(
                 m.penalty_home_score, m.penalty_away_score, m.finished,
                 (SELECT MAX(a.created_at) FROM audit_logs a WHERE a.target_type = 'match' AND a.target_id = m.id) AS last_audit_at
          FROM matches m
+         LEFT JOIN prediction_items pi ON pi.id = m.prediction_item_id
+         WHERE (?1 IS NULL OR pi.event_id = ?1)
          ORDER BY datetime(m.kickoff) ASC",
     )
+    .bind(&event_id)
     .fetch_all(db)
     .await
     .map_err(|e| crate::security::internal_error("list_admin_matches", e))?;

@@ -19,7 +19,8 @@ pub(crate) use core::{base_points, match_points};
 pub(crate) use core::{knockout_bonus, Outcome};
 #[cfg(feature = "server")]
 pub use jobs::{
-    recalculate_all_breakdowns, recalculate_custom_breakdowns, recalculate_pool_user_breakdowns,
+    recalculate_all_breakdowns, recalculate_custom_breakdowns, recalculate_event_breakdowns,
+    recalculate_pool_user_breakdowns,
 };
 #[cfg(feature = "server")]
 pub use leaderboard::get_leaderboard;

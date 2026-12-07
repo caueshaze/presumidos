@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { getEditionThemeMetaColor } from "@/styles/editionThemes";
+
 export type Theme = "light" | "dark";
 
 interface ThemeContextValue {
@@ -38,6 +40,12 @@ export function syncThemeColor() {
   const root = document.documentElement;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (!meta) return;
+
+  const editionColor = getEditionThemeMetaColor(root.getAttribute("data-edition-theme"));
+  if (editionColor) {
+    meta.setAttribute("content", editionColor);
+    return;
+  }
 
   const activeTheme: Theme = root.classList.contains("dark") ? "dark" : "light";
   const colors = root.classList.contains("final-theme") ? FINAL_META_COLOR : META_COLOR;

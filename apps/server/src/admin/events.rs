@@ -19,6 +19,7 @@ struct AdminEventRow {
     cover_url: Option<String>,
     cover_asset_id: Option<String>,
     external_url: Option<String>,
+    theme_key: Option<String>,
     pool_creation_enabled: i64,
     current_published_version_id: Option<String>,
     working_version_id: Option<String>,
@@ -46,6 +47,7 @@ struct AdminEventStateRow {
     cover_url: Option<String>,
     cover_asset_id: Option<String>,
     external_url: Option<String>,
+    theme_key: Option<String>,
     pool_creation_enabled: i64,
     current_published_version_id: Option<String>,
     archived_at: Option<String>,
@@ -68,6 +70,7 @@ fn admin_event_from_row(row: AdminEventStateRow) -> Event {
         cover_url,
         cover_asset_id,
         external_url,
+        theme_key,
         pool_creation_enabled,
         current_published_version_id,
         archived_at,
@@ -103,6 +106,7 @@ fn admin_event_from_row(row: AdminEventStateRow) -> Event {
             .map(|asset_id| format!("/media/assets/{asset_id}/cover")),
         cover_asset_id,
         external_url,
+        theme_key,
         pool_creation_enabled: pool_creation_enabled != 0,
         current_published_version_id,
         archived_at,
@@ -120,7 +124,7 @@ pub async fn list_events_admin(
     let rows: Vec<AdminEventRow> = sqlx::query_as(
         "SELECT e.id, COALESCE(v.name,e.name) AS name, e.slug, e.kind, e.status, e.created_by, u.username AS created_by_username,
                 e.starts_at, e.ends_at, e.created_at, e.updated_at, COALESCE(v.description,e.description) AS description,
-                COALESCE(v.cover_url,e.cover_url) AS cover_url, COALESCE(v.cover_asset_id,e.cover_asset_id) AS cover_asset_id, COALESCE(v.external_url,e.external_url) AS external_url,
+                COALESCE(v.cover_url,e.cover_url) AS cover_url, COALESCE(v.cover_asset_id,e.cover_asset_id) AS cover_asset_id, COALESCE(v.external_url,e.external_url) AS external_url, e.theme_key,
                 e.pool_creation_enabled, e.current_published_version_id, e.archived_at,
                 (SELECT w.id FROM event_versions w WHERE w.event_id=e.id AND w.state='working' ORDER BY w.version_number DESC LIMIT 1) AS working_version_id,
                 (SELECT v2.version_number FROM event_versions v2 WHERE v2.id=e.current_published_version_id) AS current_version_number,
@@ -167,6 +171,7 @@ pub async fn list_events_admin(
                 .cover_asset_id
                 .map(|asset_id| format!("/media/assets/{asset_id}/cover")),
             external_url: row.external_url,
+            theme_key: row.theme_key,
             pool_creation_enabled: row.pool_creation_enabled != 0,
             current_published_version_id: row.current_published_version_id,
             working_version_id: row.working_version_id,
@@ -232,7 +237,7 @@ pub async fn finish_event(
     let db = crate::db::pool();
     let row: Option<AdminEventStateRow> =
         sqlx::query_as::<_, AdminEventStateRow>(
-            "SELECT e.id, COALESCE(v.name,e.name) AS name, e.slug, e.kind, e.status, e.created_by, e.starts_at, e.ends_at, e.created_at, e.updated_at, COALESCE(v.description,e.description) AS description, COALESCE(v.cover_url,e.cover_url) AS cover_url, COALESCE(v.cover_asset_id,e.cover_asset_id) AS cover_asset_id, COALESCE(v.external_url,e.external_url) AS external_url, e.pool_creation_enabled, e.current_published_version_id, e.archived_at
+            "SELECT e.id, COALESCE(v.name,e.name) AS name, e.slug, e.kind, e.status, e.created_by, e.starts_at, e.ends_at, e.created_at, e.updated_at, COALESCE(v.description,e.description) AS description, COALESCE(v.cover_url,e.cover_url) AS cover_url, COALESCE(v.cover_asset_id,e.cover_asset_id) AS cover_asset_id, COALESCE(v.external_url,e.external_url) AS external_url, e.theme_key, e.pool_creation_enabled, e.current_published_version_id, e.archived_at
              FROM events e LEFT JOIN event_versions v ON v.id=e.current_published_version_id WHERE e.id = ?1 AND e.archived_at IS NULL",
         )
         .bind(&event_id)

@@ -97,6 +97,8 @@ mod case_42;
 mod case_43;
 #[path = "http_tests/case_44.rs"]
 mod case_44;
+#[path = "http_tests/case_45.rs"]
+mod case_45;
 
 #[path = "http_tests/packages.rs"]
 mod packages;

@@ -13,8 +13,9 @@ pub(crate) async fn admin_matches(
     Query(query): Query<AdminMatchListQuery>,
 ) -> ApiResult<impl IntoResponse> {
     Ok(Json(
-        crate::admin::list_admin_matches(
+        crate::admin::list_admin_matches_for_event(
             String::new(),
+            query.event_id,
             query.phase,
             query.group_name,
             query.date,
@@ -37,9 +38,27 @@ pub(crate) async fn admin_predictions(
     Query(query): Query<AdminPredictionsQuery>,
 ) -> ApiResult<impl IntoResponse> {
     Ok(Json(
-        crate::admin::list_admin_predictions(
+        crate::admin::list_admin_predictions_for_event(
             String::new(),
+            query.event_id,
             query.match_id,
+            query.user_id,
+            query.pool_id,
+            query.missing_only.unwrap_or(false),
+        )
+        .await?,
+    ))
+}
+
+pub(crate) async fn admin_custom_predictions(
+    Path(event_id): Path<String>,
+    Query(query): Query<AdminCustomPredictionsQuery>,
+) -> ApiResult<impl IntoResponse> {
+    Ok(Json(
+        crate::admin::list_admin_custom_predictions(
+            String::new(),
+            event_id,
+            query.item_id,
             query.user_id,
             query.pool_id,
             query.missing_only.unwrap_or(false),
@@ -78,8 +97,20 @@ pub(crate) async fn admin_recalculate_match(
     headers: HeaderMap,
     Json(body): Json<RecalculateMatchBody>,
 ) -> ApiResult<impl IntoResponse> {
+    crate::matches::ensure_match_belongs_to_event(&body.match_id, body.event_id.as_deref())
+        .await?;
     Ok(Json(
         crate::admin::admin_recalculate_match(String::new(), body.match_id, csrf_header(&headers))
+            .await?,
+    ))
+}
+
+pub(crate) async fn admin_recalculate_event(
+    Path(event_id): Path<String>,
+    headers: HeaderMap,
+) -> ApiResult<impl IntoResponse> {
+    Ok(Json(
+        crate::admin::admin_recalculate_event(String::new(), event_id, csrf_header(&headers))
             .await?,
     ))
 }
@@ -94,6 +125,22 @@ pub(crate) async fn admin_user_breakdown(
     Path(user_id): Path<String>,
     Query(query): Query<PoolIdQuery>,
 ) -> ApiResult<impl IntoResponse> {
+    if let Some(event_id) = query.event_id.as_deref().filter(|v| !v.trim().is_empty()) {
+        crate::security::validate_uuid("Edicao", event_id)?;
+        let exists: Option<(i64,)> =
+            sqlx::query_as("SELECT 1 FROM pools WHERE id = ?1 AND event_id = ?2")
+                .bind(&query.pool_id)
+                .bind(event_id)
+                .fetch_optional(crate::db::pool())
+                .await
+                .map_err(|e| crate::security::internal_error("admin_user_breakdown_event", e))?;
+        if exists.is_none() {
+            return Err(crate::security::public_error(
+                "O bolao nao pertence a edicao selecionada.",
+            )
+            .into());
+        }
+    }
     Ok(Json(
         crate::scoring::list_user_breakdowns(&user_id, &query.pool_id).await?,
     ))

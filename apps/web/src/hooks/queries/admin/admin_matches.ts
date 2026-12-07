@@ -2,6 +2,7 @@ import { api, useMutation, useQuery, useQueryClient, type AdminMatchRecord, type
 import { normalizeAdminMatchRecord } from "./match_management";
 
 export function useAdminMatches(filters: {
+  eventId?: string;
   phase?: string;
   groupName?: string;
   date?: string;
@@ -9,6 +10,7 @@ export function useAdminMatches(filters: {
   origin?: string;
 }) {
   const params = new URLSearchParams();
+  if (filters.eventId) params.set("eventId", filters.eventId);
   if (filters.phase) params.set("phase", filters.phase);
   if (filters.groupName) params.set("groupName", filters.groupName);
   if (filters.date) params.set("date", filters.date);

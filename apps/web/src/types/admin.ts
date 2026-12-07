@@ -42,6 +42,10 @@ export interface SyncStatus {
   summaryJson: string;
 }
 export interface AdminOverview {
+  activeEvents: number;
+  totalEvents: number;
+  predictionCount: number;
+  openReportsCount: number;
   scheduledMatches: number;
   liveMatches: number;
   finalizedMatches: number;
@@ -99,6 +103,20 @@ export interface AdminPredictionRow {
   missing: boolean;
   overrideInfo: PredictionReopenOverride | null;
 }
+
+export interface AdminCustomPredictionRow {
+  userId: string;
+  username: string;
+  poolId: string;
+  poolName: string;
+  itemId: string;
+  itemTitle: string;
+  itemKind: string;
+  lockAt: string;
+  summary: string | null;
+  locked: boolean;
+  missing: boolean;
+}
 export interface ScoringJob {
   id: string;
   scopeType: string;
@@ -132,7 +150,6 @@ export interface AdminSettings {
   globalBannerEnabled: boolean;
   globalBannerText: string;
   finalThemeEnabled: boolean;
-  closingScreenEnabled: boolean;
   featuredPoolId: string | null;
   featuredPool?: FeaturedPool | null;
 }

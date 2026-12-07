@@ -180,7 +180,7 @@ async fn roles_survive_legacy_reorder_and_published_revisions() {
     assert_eq!(credits[0]["roles"], json!(["featured"]));
     assert_eq!(credits[1]["artistId"], a);
     assert_eq!(credits[1]["roles"], json!(["primary", "composer"]));
-    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM option_artists WHERE option_id=?1")
+    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM option_entities WHERE option_id=?1")
         .bind(&option2)
         .fetch_one(crate::db::pool())
         .await

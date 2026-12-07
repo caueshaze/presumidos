@@ -41,11 +41,11 @@ async fn artist_writes(
             None
         };
         if write.create {
-            sqlx::query("INSERT INTO artists(id,name,external_reference,image_url,image_asset_id) VALUES(?1,?2,?3,?4,?5)").bind(&a.id).bind(&a.name).bind(&a.external_reference).bind(&a.image_url).bind(asset_id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_artist_create",e))?;
+            sqlx::query("INSERT INTO catalog_entities(id,name,kind,external_reference,image_url,image_asset_id) VALUES(?1,?2,?3,?4,?5,?6)").bind(&a.id).bind(&a.name).bind(&a.kind).bind(&a.external_reference).bind(&a.image_url).bind(asset_id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_artist_create",e))?;
         } else if write.update {
-            sqlx::query("UPDATE artists SET name=?2,external_reference=?3,image_url=?4,image_asset_id=?5,updated_at=datetime('now') WHERE id=?1").bind(&a.id).bind(&a.name).bind(&a.external_reference).bind(&a.image_url).bind(asset_id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_artist_update",e))?;
+            sqlx::query("UPDATE catalog_entities SET name=?2,kind=?3,external_reference=?4,image_url=?5,image_asset_id=?6,updated_at=datetime('now') WHERE id=?1").bind(&a.id).bind(&a.name).bind(&a.kind).bind(&a.external_reference).bind(&a.image_url).bind(asset_id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_artist_update",e))?;
         }
-        sqlx::query("INSERT INTO import_artist_keys(external_key,artist_id) VALUES(?1,?2) ON CONFLICT(external_key) DO NOTHING").bind(&write.key).bind(&a.id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_artist_alias",e))?;
+        sqlx::query("INSERT INTO import_entity_keys(external_key,entity_id) VALUES(?1,?2) ON CONFLICT(external_key) DO NOTHING").bind(&write.key).bind(&a.id).execute(&mut **tx).await.map_err(|e|crate::security::internal_error("bulk_artist_alias",e))?;
     }
     Ok(())
 }

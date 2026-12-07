@@ -1,9 +1,14 @@
 use super::*;
 
-pub(super) async fn admin_list_pools() -> ApiResult<impl IntoResponse> {
-    Ok(Json(
-        crate::pools::list_all_pools_admin(String::new()).await?,
-    ))
+pub(super) async fn admin_list_pools(
+    Query(query): Query<AdminPoolsQuery>,
+) -> ApiResult<impl IntoResponse> {
+    let mut pools = crate::pools::list_all_pools_admin(String::new()).await?;
+    if let Some(event_id) = query.event_id.as_deref().filter(|v| !v.trim().is_empty()) {
+        crate::security::validate_uuid("Edicao", event_id)?;
+        pools.retain(|pool| pool.event_id == event_id);
+    }
+    Ok(Json(pools))
 }
 
 pub(super) async fn admin_list_users() -> ApiResult<impl IntoResponse> {

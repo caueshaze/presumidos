@@ -67,8 +67,8 @@ pub async fn create_pool_for_event(
         .await
         .map_err(|e| crate::security::internal_error("create_pool_commit", e))?;
 
-    let event: (String, String, String, String, Option<String>) =
-        sqlx::query_as("SELECT v.name, e.slug, e.kind, e.status, e.ends_at FROM events e JOIN event_versions v ON v.id=?2 WHERE e.id=?1")
+    let event: (String, String, String, String, Option<String>, Option<String>) =
+        sqlx::query_as("SELECT v.name, e.slug, e.kind, e.status, e.ends_at, e.theme_key FROM events e JOIN event_versions v ON v.id=?2 WHERE e.id=?1")
             .bind(&event_id)
             .bind(&event_version_id.0)
             .fetch_one(db)
@@ -78,7 +78,10 @@ pub async fn create_pool_for_event(
     Ok(PoolSummary {
         id: pool_id,
         event_id: event_id.clone(),
-        event: event_summary(event_id, event.0, event.1, event.2, event.3, event.4),
+        event: event_summary_with_theme(
+            event_summary(event_id, event.0, event.1, event.2, event.3, event.4),
+            event.5,
+        ),
         name,
         invite_code,
         member_count: 1,
@@ -204,13 +207,9 @@ pub async fn join_pool(
 
     Ok(PoolSummary {
         id: invite.pool_id,
-        event: event_summary(
-            invite.event_id.clone(),
-            invite.event_name,
-            invite.event_slug,
-            invite.event_kind,
-            invite.event_status,
-            invite.event_ends_at,
+        event: event_summary_with_theme(
+            event_summary(invite.event_id.clone(), invite.event_name, invite.event_slug, invite.event_kind, invite.event_status, invite.event_ends_at),
+            invite.event_theme_key,
         ),
         event_id: invite.event_id,
         name: invite.pool_name,

@@ -126,8 +126,24 @@ pub fn parse_and_validate(input: &str, limits: &Limits) -> Result<BulkImport, St
     let m: BulkImport =
         serde_json::from_str(input).map_err(|e| format!("JSON de importação inválido: {e}"))?;
     deadline(start, limits)?;
-    if m.format != "presumidos.bulk-import" || m.schema_version != 1 {
+    if m.format != "presumidos.bulk-import" || !matches!(m.schema_version, 1 | 2) {
         return Err("Formato ou versão de importação não suportado.".into());
+    }
+    if m.schema_version == 1
+        && (!m.entities.is_empty()
+            || m.categories.iter().any(|c| {
+                matches!(&c.options, Field::Value(opts) if opts.iter().any(|o| !matches!(o.entities, Field::Missing) || !matches!(o.visual_entity_key, Field::Missing)))
+            }))
+    {
+        return Err("Campos 'entities' e 'visualEntityKey' exigem schemaVersion 2.".into());
+    }
+    if m.schema_version == 2
+        && (!m.artists.is_empty()
+            || m.categories.iter().any(|c| {
+                matches!(&c.options, Field::Value(opts) if opts.iter().any(|o| !matches!(o.artists, Field::Missing)))
+            }))
+    {
+        return Err("schemaVersion 2 utiliza 'entities' em vez de 'artists'.".into());
     }
     key(&m.event.key, "event.key", limits)?;
     name(&m.event.name, "event.name", limits.name_bytes.min(120))?;
@@ -143,23 +159,32 @@ pub fn parse_and_validate(input: &str, limits: &Limits) -> Result<BulkImport, St
     }
     url(&m.event.image_url, "event.imageUrl", limits)?;
     timing(&m.event.lock_at, &m.event.reveal_at)?;
-    if m.artists.len() > limits.artists || m.categories.is_empty() || m.categories.len() > 100 {
-        return Err("Quantidade de artistas ou categorias fora do limite.".into());
+    let catalog = if m.schema_version == 2 { &m.entities } else { &m.artists };
+    let cat_label = if m.schema_version == 2 { "entities" } else { "artists" };
+    if catalog.len() > limits.artists || m.categories.is_empty() || m.categories.len() > 100 {
+        return Err("Quantidade de entidades ou categorias fora do limite.".into());
     }
     let mut artist_keys = HashSet::new();
-    for (i, a) in m.artists.iter().enumerate() {
+    for (i, a) in catalog.iter().enumerate() {
         deadline(start, limits)?;
-        key(&a.key, &format!("artists[{i}].key"), limits)?;
+        key(&a.key, &format!("{cat_label}[{i}].key"), limits)?;
         if !artist_keys.insert(&a.key) {
-            return Err(format!("artists[{i}]: chave duplicada."));
+            return Err(format!("{cat_label}[{i}]: chave duplicada."));
         }
-        name(&a.name, &format!("artists[{i}].name"), limits.name_bytes)?;
-        if let Field::Value(kind) = &a.kind {
-            if kind.trim().is_empty() || kind.len() > 120 {
-                return Err(format!("artists[{i}].kind inválido."));
+        name(&a.name, &format!("{cat_label}[{i}].name"), limits.name_bytes)?;
+        match &a.kind {
+            Field::Missing => {}
+            Field::Null => return Err(format!("{cat_label}[{i}].kind não aceita null.")),
+            Field::Value(kind) => {
+                let norm = kind.trim().to_lowercase();
+                let allowed = crate::custom_event_manifest::ENTITY_KINDS.contains(&norm.as_str())
+                    || (m.schema_version == 1 && norm == "artist");
+                if !allowed {
+                    return Err(format!("{cat_label}[{i}].kind inválido."));
+                }
             }
         }
-        url(&a.image_url, &format!("artists[{i}].imageUrl"), limits)?;
+        url(&a.image_url, &format!("{cat_label}[{i}].imageUrl"), limits)?;
     }
     let mut categories = HashSet::new();
     for (i, c) in m.categories.iter().enumerate() {
@@ -170,8 +195,8 @@ pub fn parse_and_validate(input: &str, limits: &Limits) -> Result<BulkImport, St
         }
         name(&c.name, &format!("categories[{i}].name"), limits.name_bytes)?;
         if let Field::Value(group) = &c.group {
-            if group.len() > limits.name_bytes {
-                return Err(format!("categories[{i}].group longo demais."));
+            if group.trim().is_empty() || group.len() > 120 || group.chars().any(char::is_control) {
+                return Err(format!("categories[{i}].group inválido ou longo demais."));
             }
         }
         let lock = match &c.lock_at {
@@ -210,11 +235,17 @@ pub fn parse_and_validate(input: &str, limits: &Limits) -> Result<BulkImport, St
                 &format!("categories[{i}].options[{j}].imageUrl"),
                 limits,
             )?;
-            let credits = match &o.artists {
-                Field::Missing => continue,
+            let raw_credits = if m.schema_version == 2 { &o.entities } else { &o.artists };
+            let credits = match raw_credits {
+                Field::Missing => {
+                    if matches!(o.visual_entity_key, Field::Value(_)) {
+                        return Err(format!("categories[{i}].options[{j}].visualEntityKey exige entities."));
+                    }
+                    continue;
+                }
                 Field::Null => {
                     return Err(format!(
-                        "categories[{i}].options[{j}].artists não aceita null."
+                        "categories[{i}].options[{j}].{cat_label} não aceita null."
                     ))
                 }
                 Field::Value(v) => v,
@@ -226,7 +257,7 @@ pub fn parse_and_validate(input: &str, limits: &Limits) -> Result<BulkImport, St
             }
             let mut seen = HashSet::new();
             for credit in credits {
-                key(&credit.key, "artists.key", limits)?;
+                key(&credit.key, &format!("{cat_label}.key"), limits)?;
                 if !seen.insert(&credit.key) {
                     return Err("Participante duplicado na indicação.".into());
                 }
@@ -237,6 +268,12 @@ pub fn parse_and_validate(input: &str, limits: &Limits) -> Result<BulkImport, St
                     {
                         return Err("Papel inválido ou duplicado.".into());
                     }
+                }
+            }
+            if let Field::Value(vk) = &o.visual_entity_key {
+                key(vk, &format!("categories[{i}].options[{j}].visualEntityKey"), limits)?;
+                if !seen.contains(vk) {
+                    return Err(format!("categories[{i}].options[{j}].visualEntityKey deve estar entre as entidades vinculadas."));
                 }
             }
         }

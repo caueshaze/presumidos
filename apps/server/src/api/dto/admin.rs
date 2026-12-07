@@ -8,6 +8,8 @@ pub(crate) struct MatchResultBody {
     pub(crate) away_score: i64,
     #[serde(default)]
     pub(crate) knockout: KnockoutEntry,
+    #[serde(default)]
+    pub(crate) event_id: Option<String>,
 }
 #[derive(Deserialize)]
 pub(crate) struct KnockoutReleasedBody {
@@ -30,6 +32,8 @@ pub(crate) struct MatchScheduleBody {
     pub(crate) away_team: String,
     pub(crate) phase: String,
     pub(crate) kickoff: String,
+    #[serde(default)]
+    pub(crate) event_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,6 +67,7 @@ pub(crate) struct RemoveAdjustmentBody {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AdminMatchListQuery {
+    pub(crate) event_id: Option<String>,
     pub(crate) phase: Option<String>,
     pub(crate) group_name: Option<String>,
     pub(crate) date: Option<String>,
@@ -72,7 +77,21 @@ pub(crate) struct AdminMatchListQuery {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct AdminPredictionsQuery {
+    pub(crate) event_id: Option<String>,
     pub(crate) match_id: Option<String>,
+    pub(crate) user_id: Option<String>,
+    pub(crate) pool_id: Option<String>,
+    pub(crate) missing_only: Option<bool>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AdminPoolsQuery {
+    pub(crate) event_id: Option<String>,
+}
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct AdminCustomPredictionsQuery {
+    pub(crate) item_id: Option<String>,
     pub(crate) user_id: Option<String>,
     pub(crate) pool_id: Option<String>,
     pub(crate) missing_only: Option<bool>,
@@ -107,6 +126,8 @@ pub(crate) struct RevokePredictionOverrideBody {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct RecalculateMatchBody {
     pub(crate) match_id: String,
+    #[serde(default)]
+    pub(crate) event_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +145,7 @@ pub(crate) struct AdminPushBody {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct PoolIdQuery {
     pub(crate) pool_id: String,
+    pub(crate) event_id: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]

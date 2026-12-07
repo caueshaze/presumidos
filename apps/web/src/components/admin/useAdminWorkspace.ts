@@ -1,5 +1,6 @@
 // @ts-nocheck
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { withAdminReauth } from "@/lib/adminReauth";
 import { formatKickoff } from "@/lib/utils";
 import { formatSelectionLabel } from "@/lib/selections";
@@ -9,7 +10,7 @@ import { emptyAdminMatchFilters, useAdminMatchFilters } from "@/hooks/useAdminMa
 import { useAdminPoolMembers } from "@/hooks/queries/admin/pools";
 import { api } from "@/lib/api";
 import type { AdminSettings } from "@/types";
-import { MetricCard, TextArea, parseScore, scoreField, reportCategoryLabels, reportStatusLabels, reportStatusOptions } from "./AdminWorkspacePrimitives";
+import { MetricCard, TextArea, parseScore, scoreField, reportCategoryLabels, reportStatusLabels, reportStatusOptions, tabs } from "./AdminWorkspacePrimitives";
 import { useAdminWorkspaceData } from "./useAdminWorkspaceData";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,7 +18,22 @@ import { Label, Select } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { CheckCircle2, Clock3, Eye, EyeOff, Flag, Lock, Send, TimerReset, Trophy, Users } from "lucide-react";
 export function useAdminWorkspace({ navigate }: Record<string, any>) {
-  const [tab, setTab] = useState<AdminTab>("overview");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawTab = searchParams.get("tab") ?? "overview";
+  const tab = tabs.some((t) => t.id === rawTab) ? rawTab : "overview";
+  const selectedEventId = tab === "events" ? (searchParams.get("eventId") ?? "") : "";
+  const editionSection = searchParams.get("section") ?? "overview";
+  const setTab = (next: string) => {
+    setSearchParams(next === "overview" ? {} : { tab: next });
+  };
+  const openEdition = (eventId: string, section = "overview") => {
+    setSearchParams({ tab: "events", eventId, section });
+  };
+  const setEditionSection = (section: string) => {
+    if (!selectedEventId) return;
+    setSearchParams({ tab: "events", eventId: selectedEventId, section });
+  };
+  const closeEdition = () => setSearchParams({ tab: "events" });
   const [error, setError] = useState("");
   const [matchFilters, setMatchFilters] = useState(emptyAdminMatchFilters);
   const [predictionFilters, setPredictionFilters] = useState({
@@ -31,48 +47,21 @@ export function useAdminWorkspace({ navigate }: Record<string, any>) {
   const [selectedPoolId, setSelectedPoolId] = useState("");
   const [settingsDraft, setSettingsDraft] = useState<AdminSettings | null>(null);
   const {
-    overview,
-    reauth,
-    adminUsers,
-    adminPools,
-    adminMatches,
-    adminPredictions,
-    selectedMatchAudit,
-    selectedUserPools,
-    breakdown,
-    audit,
-    poolReports,
-    settings,
-    adminEvents,
-    allMatchesForKnockout,
-    knockoutReleasedQuery,
-    recalcAll,
-    recalcMatch,
-    setMatchResult,
-    setMatchFinished,
-    createMatch,
-    setKnockoutReleased,
-    updateMatchSchedule,
-    deleteMatch,
-    reopenPrediction,
-    revokeReopen,
-    blockUser,
-    unblockUser,
-    invalidateSessions,
-    triggerPasswordReset,
-    sendPushToUser,
-    sendPushBroadcast,
-    addPoolMember,
-    removePoolMember,
-    saveSettings,
-    finishEvent,
-    deleteEvent,
-    setEventPoolCreation,
-    publishEventVersion,
-    updatePoolReportStatus,
+    overview, reauth, adminUsers, adminPools, adminMatches, adminPredictions, selectedMatchAudit,
+    selectedUserPools, breakdown, audit, poolReports, settings, adminEvents, allMatchesForKnockout,
+    knockoutReleasedQuery, recalcAll, recalcEvent, recalcMatch, setMatchResult, setMatchFinished,
+    createMatch, setKnockoutReleased, updateMatchSchedule, deleteMatch, reopenPrediction, revokeReopen,
+    blockUser, unblockUser, invalidateSessions, triggerPasswordReset, sendPushToUser, sendPushBroadcast,
+    addPoolMember, removePoolMember, saveSettings, finishEvent, deleteEvent, setEventPoolCreation,
+    publishEventVersion, setEventTheme, updatePoolReportStatus,
   } = useAdminWorkspaceData({
-    matchFilters, predictionFilters, selectedMatchId, selectedUserId, selectedPoolId,
+    selectedEventId, matchFilters, predictionFilters, selectedMatchId, selectedUserId, selectedPoolId,
   });
+  useEffect(() => {
+    setSelectedMatchId("");
+    setSelectedPoolId("");
+    setPredictionFilters({ matchId: "", userId: "", poolId: "", missingOnly: false });
+  }, [selectedEventId]);
   useEffect(() => {
     if (!selectedUserId && adminUsers.data?.length) {
       const firstUserId = adminUsers.data[0]?.user?.id;
@@ -237,7 +226,7 @@ export function useAdminWorkspace({ navigate }: Record<string, any>) {
 
 
   const actions = createAdminWorkspaceActions({
-    selectedUser, setPushSuccess, setError, runAdminAction, sendPushToUser, sendPushBroadcast,
+    selectedEventId, selectedUser, setPushSuccess, setError, runAdminAction, sendPushToUser, sendPushBroadcast,
     selectedMatch, resultHome, resultAway, penHome, penAway, setMatchResult,
     setCreateMatchError, setCreateMatchSuccess, newMatchHome, newMatchAway, newMatchDate,
     newMatchTime, newMatchPhase, createMatch, setNewMatchHome, setNewMatchAway, setNewMatchDate,
@@ -277,8 +266,9 @@ export function useAdminWorkspace({ navigate }: Record<string, any>) {
     
   };
   return {
-    panelContext, navigate, tab, setTab, error, runAdminAction, recalcAll, overview,
-    adminEvents, downloadManifest, downloadPackage, publishEventVersion, setEventPoolCreation,
+    panelContext, navigate, tab, setTab, selectedEventId, editionSection, openEdition, setEditionSection, closeEdition,
+    error, runAdminAction, recalcAll, recalcEvent, overview,
+    adminEvents, downloadManifest, downloadPackage, publishEventVersion, setEventPoolCreation, setEventTheme,
     handleFinishEvent, finishEvent, handleDeleteEvent, deleteEvent, knockoutMatches,
     knockoutReleased, setKnockoutReleased, knockoutReleasedQuery, handleToggleKnockout,
     matchFilters, setMatchFilters, phaseOptions, groupOptions, visibleMatches,

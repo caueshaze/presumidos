@@ -1,24 +1,26 @@
 use crate::error::ServerFnError;
 use uuid::Uuid;
 
-use super::core::{owner, text, MAX_ITEMS};
+use super::core::{optional_group, owner, text, MAX_ITEMS};
 
-pub async fn update_item(
+pub async fn update_item_with_group(
     token: String,
     event_id: String,
     item_id: String,
     title: String,
+    group: Option<String>,
     lock_at: String,
     reveal_at: String,
     csrf: String,
 ) -> Result<(), ServerFnError> {
     let (_, db, version_id) = owner(token, &event_id, Some(csrf)).await?;
     let title = text("Pergunta", title, 240)?;
+    let group = optional_group(group)?;
     crate::custom_event_manifest::validate_single_choice_timing(
         &title, "builder", &lock_at, &reveal_at,
     )
     .map_err(crate::security::public_error)?;
-    let changed=sqlx::query("UPDATE prediction_items SET title=?3,lock_at=?4,reveal_at=?5,updated_at=datetime('now') WHERE id=?1 AND event_version_id=?2").bind(item_id).bind(version_id).bind(title).bind(lock_at).bind(reveal_at).execute(db).await.map_err(|e|crate::security::internal_error("event_update_item",e))?;
+    let changed=sqlx::query("UPDATE prediction_items SET title=?3,category_group=?4,lock_at=?5,reveal_at=?6,updated_at=datetime('now') WHERE id=?1 AND event_version_id=?2").bind(item_id).bind(version_id).bind(title).bind(group).bind(lock_at).bind(reveal_at).execute(db).await.map_err(|e|crate::security::internal_error("event_update_item",e))?;
     if changed.rows_affected() != 1 {
         return Err(crate::security::public_error("Pergunta inválida."));
     }
@@ -90,8 +92,21 @@ pub async fn add_item(
     reveal_at: String,
     csrf: String,
 ) -> Result<String, ServerFnError> {
+    add_item_with_group(token, event_id, title, None, lock_at, reveal_at, csrf).await
+}
+
+pub async fn add_item_with_group(
+    token: String,
+    event_id: String,
+    title: String,
+    group: Option<String>,
+    lock_at: String,
+    reveal_at: String,
+    csrf: String,
+) -> Result<String, ServerFnError> {
     let (_, db, version_id) = owner(token, &event_id, Some(csrf)).await?;
     let title = text("Pergunta", title, 240)?;
+    let group = optional_group(group)?;
     crate::custom_event_manifest::validate_single_choice_timing(
         &title, "builder", &lock_at, &reveal_at,
     )
@@ -115,7 +130,7 @@ pub async fn add_item(
     .await
     .map_err(|e| crate::security::internal_error("event_next_item_order", e))?;
     let id = Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,lock_at,reveal_at,sort_order,status) VALUES(?1,?2,?3,?4,'single_choice',?5,?6,?7,?8,'open')").bind(&id).bind(&event_id).bind(&version_id).bind(format!("builder-{}",Uuid::new_v4())).bind(title).bind(lock_at).bind(reveal_at).bind(next_order.0).execute(db).await.map_err(|e|crate::security::internal_error("event_add_item",e))?;
+    sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,category_group,lock_at,reveal_at,sort_order,status) VALUES(?1,?2,?3,?4,'single_choice',?5,?6,?7,?8,?9,'open')").bind(&id).bind(&event_id).bind(&version_id).bind(format!("builder-{}",Uuid::new_v4())).bind(title).bind(group).bind(lock_at).bind(reveal_at).bind(next_order.0).execute(db).await.map_err(|e|crate::security::internal_error("event_add_item",e))?;
     sqlx::query("INSERT INTO custom_questions(item_id,points) VALUES(?1,1)")
         .bind(&id)
         .execute(db)

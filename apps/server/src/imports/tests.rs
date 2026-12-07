@@ -82,6 +82,7 @@ fn projection_respects_modes_and_preserves_tri_state_fields() {
         crate::custom_event_manifest::ManifestArtist {
             id: "11111111-1111-4111-8111-111111111111".into(),
             name: "Artista".into(),
+            kind: "person".into(),
             external_reference: None,
             image_url: None,
             image_asset: None,
@@ -212,7 +213,7 @@ async fn reconcile_keeps_item_and_option_ids_when_reordering() {
 async fn catalogue_resolution_requires_explicit_identity_and_conflict_choices() {
     crate::http_tests::test_server().await;
     let id = uuid::Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO artists(id,name,image_url) VALUES(?1,'Artista','https://example.test/old.png')").bind(&id).execute(crate::db::pool()).await.unwrap();
+    sqlx::query("INSERT INTO catalog_entities(id,name,image_url) VALUES(?1,'Artista','https://example.test/old.png')").bind(&id).execute(crate::db::pool()).await.unwrap();
     let mut v = document();
     v["artists"][0]["imageUrl"] = json!("https://example.test/new.png");
     let source = parse_and_validate(&v.to_string(), &Limits::default()).unwrap();

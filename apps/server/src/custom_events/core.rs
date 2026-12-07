@@ -13,6 +13,8 @@ pub struct BuilderOption {
     pub sort_order: i64,
     pub image_url: Option<String>,
     pub image_asset_url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visual_entity_id: Option<String>,
     pub artist_ids: Vec<String>,
     pub artists: Vec<crate::models::ArtistCredit>,
     pub artist_image_url: Option<String>,
@@ -32,6 +34,8 @@ pub struct BuilderItem {
     pub id: String,
     pub kind: String,
     pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     pub lock_at: String,
     pub reveal_at: String,
     pub sort_order: i64,
@@ -72,6 +76,18 @@ pub struct BuilderVersion {
 
 pub(crate) fn text(label: &str, value: String, max: usize) -> Result<String, ServerFnError> {
     crate::security::normalize_required_text(label, value, 1, max)
+}
+
+pub(crate) fn optional_group(group: Option<String>) -> Result<Option<String>, ServerFnError> {
+    let Some(value) = group.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) else {
+        return Ok(None);
+    };
+    if value.len() > 120 || value.chars().any(char::is_control) {
+        return Err(crate::security::public_error(
+            "Grupo da categoria inválido ou longo demais.",
+        ));
+    }
+    Ok(Some(value))
 }
 
 pub(crate) fn slugify(name: &str) -> String {
@@ -156,6 +172,7 @@ pub(crate) struct EventRow {
     cover_url: Option<String>,
     cover_asset_id: Option<String>,
     external_url: Option<String>,
+    theme_key: Option<String>,
     pool_creation_enabled: i64,
     current_published_version_id: Option<String>,
     archived_at: Option<String>,
@@ -192,13 +209,34 @@ pub(crate) fn event(row: EventRow) -> Event {
             .cover_asset_id
             .map(|asset_id| format!("/media/assets/{asset_id}/cover")),
         external_url: row.external_url,
+        theme_key: row.theme_key,
         pool_creation_enabled: row.pool_creation_enabled != 0,
         current_published_version_id: row.current_published_version_id,
         archived_at: row.archived_at,
     }
 }
+pub(crate) fn normalize_theme_key(value: Option<String>) -> Result<Option<String>, ServerFnError> {
+    let Some(raw) = value else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim().to_lowercase();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.len() > 40
+        || !trimmed
+            .chars()
+            .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-')
+    {
+        return Err(crate::security::public_error(
+            "Tema visual inválido. Use apenas letras minúsculas, números e hífen.",
+        ));
+    }
+    Ok(Some(trimmed))
+}
+
 pub(crate) async fn get_owned(user: &str, id: &str) -> Result<Event, ServerFnError> {
-    let row: Option<EventRow> = sqlx::query_as("SELECT e.id,COALESCE(v.name,e.name) AS name,e.slug,e.kind,e.status,e.created_by,e.starts_at,e.ends_at,e.created_at,e.updated_at,COALESCE(v.description,e.description) AS description,COALESCE(v.cover_url,e.cover_url) AS cover_url,COALESCE(v.cover_asset_id,e.cover_asset_id) AS cover_asset_id,COALESCE(v.external_url,e.external_url) AS external_url,e.pool_creation_enabled,e.current_published_version_id,e.archived_at FROM events e LEFT JOIN event_versions v ON v.id=e.current_published_version_id WHERE e.id=?1 AND e.archived_at IS NULL AND (e.created_by=?2 OR EXISTS (SELECT 1 FROM users WHERE id=?2 AND is_admin=1))").bind(id).bind(user).fetch_optional(crate::db::pool()).await.map_err(|e|crate::security::internal_error("event_get",e))?;
+    let row: Option<EventRow> = sqlx::query_as("SELECT e.id,COALESCE(v.name,e.name) AS name,e.slug,e.kind,e.status,e.created_by,e.starts_at,e.ends_at,e.created_at,e.updated_at,COALESCE(v.description,e.description) AS description,COALESCE(v.cover_url,e.cover_url) AS cover_url,COALESCE(v.cover_asset_id,e.cover_asset_id) AS cover_asset_id,COALESCE(v.external_url,e.external_url) AS external_url,e.theme_key,e.pool_creation_enabled,e.current_published_version_id,e.archived_at FROM events e LEFT JOIN event_versions v ON v.id=e.current_published_version_id WHERE e.id=?1 AND e.archived_at IS NULL AND (e.created_by=?2 OR EXISTS (SELECT 1 FROM users WHERE id=?2 AND is_admin=1))").bind(id).bind(user).fetch_optional(crate::db::pool()).await.map_err(|e|crate::security::internal_error("event_get",e))?;
     row.map(event)
         .ok_or_else(|| crate::security::public_error("Evento não encontrado."))
 }

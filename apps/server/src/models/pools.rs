@@ -49,6 +49,7 @@ pub struct PoolReport {
 pub struct PublicPoolInvitePreview {
     pub pool_name: Option<String>,
     pub event_name: Option<String>,
+    pub theme_key: Option<String>,
     pub event_description: Option<String>,
     pub cover_asset_url: Option<String>,
     pub cover_url: Option<String>,

@@ -9,10 +9,16 @@ pub struct CustomQuestionOption {
     pub sort_order: i64,
     pub image_url: Option<String>,
     pub image_asset_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual_entity_id: Option<String>,
     #[serde(default)]
     pub artists: Vec<ArtistCredit>,
     pub links: Vec<OptionLink>,
     pub media_seen: bool,
+}
+
+fn default_person_kind() -> String {
+    "person".into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -20,6 +26,8 @@ pub struct CustomQuestionOption {
 pub struct ArtistCredit {
     pub artist_id: String,
     pub name: String,
+    #[serde(default = "default_person_kind")]
+    pub kind: String,
     pub roles: Vec<String>,
 }
 
@@ -38,6 +46,8 @@ pub struct CustomQuestion {
     pub item_id: String,
     pub kind: PredictionItemKind,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     pub lock_at: String,
     pub reveal_at: String,
     pub sort_order: i64,

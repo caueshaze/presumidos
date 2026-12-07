@@ -60,7 +60,7 @@ async fn shared_artist_package_across_databases() {
                 assert_ne!(*id, fs::read_to_string(root.join("source-id")).unwrap());
                 let imported = crate::event_package::parse(&package).unwrap();
                 let artist = &imported.manifest.artists[0];
-                sqlx::query("INSERT INTO artists(id,name,external_reference,image_asset_id) VALUES(?1,?2,?3,?4)")
+                sqlx::query("INSERT INTO catalog_entities(id,name,external_reference,image_asset_id) VALUES(?1,?2,?3,?4)")
                     .bind(&artist.id).bind(&artist.name).bind(&artist.external_reference).bind(id).execute(crate::db::pool()).await.unwrap();
             }
             let preview = crate::event_package::preview(&package).await.unwrap();
@@ -97,7 +97,7 @@ async fn shared_artist_package_across_databases() {
                 repeated.result.action,
                 crate::custom_event_manifest::ImportAction::NoChange
             );
-            let role_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM option_artist_roles r JOIN custom_question_options o ON o.id=r.option_id JOIN prediction_items p ON p.id=o.item_id WHERE p.event_id=?1")
+            let role_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM option_entity_roles r JOIN custom_question_options o ON o.id=r.option_id JOIN prediction_items p ON p.id=o.item_id WHERE p.event_id=?1")
                 .bind(&event).fetch_one(crate::db::pool()).await.unwrap();
             assert_eq!(role_count.0, 2);
             let export =
@@ -113,7 +113,7 @@ async fn shared_artist_package_across_databases() {
             );
             assert_eq!(artist.image_asset.as_ref().unwrap().sha256, hash);
             let stored: (String,) =
-                sqlx::query_as("SELECT image_asset_id FROM artists WHERE id=?1")
+                sqlx::query_as("SELECT image_asset_id FROM catalog_entities WHERE id=?1")
                     .bind(&artist.id)
                     .fetch_one(crate::db::pool())
                     .await
@@ -125,7 +125,7 @@ async fn shared_artist_package_across_databases() {
             if let Some(id) = &asset_id {
                 assert_eq!(&stored.0, id);
             }
-            sqlx::query("UPDATE artists SET name='Divergente' WHERE id=?1")
+            sqlx::query("UPDATE catalog_entities SET name='Divergente' WHERE id=?1")
                 .bind(&artist.id)
                 .execute(crate::db::pool())
                 .await
@@ -142,7 +142,7 @@ async fn shared_artist_package_across_databases() {
             )
             .await
             .is_err());
-            let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM artists")
+            let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM catalog_entities")
                 .fetch_one(crate::db::pool())
                 .await
                 .unwrap();

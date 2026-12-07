@@ -38,11 +38,12 @@ pub fn project(
     resolved: &HashMap<String, ManifestArtist>,
     mode: ImportMode,
 ) -> Result<Projection, String> {
+    let source = &adapt_v1_to_v2(source);
     let is_new = current.is_none();
     let mut event = match current {
         Some(m) => m,
         None => CustomEventManifest {
-            schema_version: 4,
+            schema_version: manifest::CURRENT_SCHEMA_VERSION,
             name: new_name(&source.event.name, "event.name")?,
             slug: slug.into(),
             kind: "custom".into(),
@@ -91,7 +92,7 @@ pub fn project(
         .filter(|a| referenced.contains(&a.id))
         .collect();
     event.artists.sort_by(|a, b| a.id.cmp(&b.id));
-    event.schema_version = 4;
+    event.schema_version = manifest::CURRENT_SCHEMA_VERSION;
     let event =
         manifest::parse_and_validate(&serde_json::to_string(&event).map_err(|e| e.to_string())?)?;
     Ok(Projection {

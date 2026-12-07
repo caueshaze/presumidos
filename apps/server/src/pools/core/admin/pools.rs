@@ -16,7 +16,7 @@ pub async fn list_all_pools_admin(token: String) -> Result<Vec<PoolSummary>, Ser
                 p.description,
                 p.visible_rules,
                 p.join_closed_at,p.predictions_closed_at,p.closed_at,p.reopened_at,
-                v.name AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at
+                v.name AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at,e.theme_key AS event_theme_key
          FROM pools p
          JOIN events e ON e.id = p.event_id
          JOIN event_versions v ON v.id = p.event_version_id
@@ -31,13 +31,16 @@ pub async fn list_all_pools_admin(token: String) -> Result<Vec<PoolSummary>, Ser
         .map(|row| PoolSummary {
             id: row.id,
             event_id: row.event_id.clone(),
-            event: event_summary(
-                row.event_id,
-                row.event_name,
-                row.event_slug,
-                row.event_kind,
-                row.event_status,
-                row.event_ends_at,
+            event: event_summary_with_theme(
+                event_summary(
+                    row.event_id,
+                    row.event_name,
+                    row.event_slug,
+                    row.event_kind,
+                    row.event_status,
+                    row.event_ends_at,
+                ),
+                row.event_theme_key,
             ),
             name: row.name,
             invite_code: row.invite_code,

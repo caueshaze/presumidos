@@ -14,6 +14,7 @@ export type Draft = {
     coverAssetId?: string | null;
     coverAssetUrl?: string | null;
     externalUrl: string | null;
+    themeKey?: string | null;
   };
   items: Item[];
   versions: EventVersionHistory[];

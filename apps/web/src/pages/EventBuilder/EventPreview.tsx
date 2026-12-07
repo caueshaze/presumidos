@@ -9,8 +9,10 @@ export function EventPreview({ items }: { items: Item[] }) {
   return (
           <section>
             <h2 className="mb-3 text-2xl">Prévia</h2>
-            {items.map((item, index) =>
-              item.kind === "numeric" ? (
+            {items.map((item, index) => {
+              const previousGroup = index > 0 ? (items[index - 1]?.group ?? null) : null;
+              const showGroup = Boolean(item.group && item.group !== previousGroup);
+              const card = item.kind === "numeric" ? (
                 <NumericPredictionCard
                   key={`preview-${item.id}`}
                   preview
@@ -20,6 +22,7 @@ export function EventPreview({ items }: { items: Item[] }) {
                     itemId: item.id,
                     kind: "numeric",
                     title: item.title,
+                    group: item.group,
                     lockAt: item.lockAt,
                     revealAt: item.revealAt,
                     sortOrder: index,
@@ -46,6 +49,7 @@ export function EventPreview({ items }: { items: Item[] }) {
                     itemId: item.id,
                     kind: "multiple_choice",
                     title: item.title,
+                    group: item.group,
                     lockAt: item.lockAt,
                     revealAt: item.revealAt,
                     sortOrder: index,
@@ -76,6 +80,7 @@ export function EventPreview({ items }: { items: Item[] }) {
                       itemId: item.id,
                       kind: "single_choice",
                       title: item.title,
+                      group: item.group,
                       lockAt: item.lockAt,
                       revealAt: item.revealAt,
                       sortOrder: index,
@@ -92,8 +97,18 @@ export function EventPreview({ items }: { items: Item[] }) {
                     } satisfies CustomQuestion
                   }
                 />
-              ),
-            )}
+              );
+              return (
+                <div key={`preview-${item.id}`} className="mb-4 space-y-2">
+                  {showGroup && (
+                    <h3 className="pt-2 text-lg font-heading font-semibold text-mint-dark">
+                      {item.group}
+                    </h3>
+                  )}
+                  {card}
+                </div>
+              );
+            })}
           </section>
   );
 }

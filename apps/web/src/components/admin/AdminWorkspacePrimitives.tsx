@@ -2,28 +2,58 @@ import type React from "react";
 import { Card } from "@/components/ui/card";
 import type { PoolReportStatus } from "@/types";
 
-type AdminTab =
+export type AdminTab =
   | "overview"
   | "events"
-  | "matches"
-  | "predictions"
-  | "scoring"
+  | "catalog"
   | "users"
   | "pools"
   | "reports"
   | "audit"
   | "settings";
 
+export type FootballSection =
+  | "overview"
+  | "matches"
+  | "knockout"
+  | "predictions"
+  | "results"
+  | "settings";
+
+export type CustomSection =
+  | "overview"
+  | "builder"
+  | "predictions"
+  | "results"
+  | "settings";
+
+export type EditionSection = FootballSection | CustomSection;
+
 export const tabs: Array<{ id: AdminTab; label: string }> = [
   { id: "overview", label: "Resumo" },
   { id: "events", label: "Edições" },
-  { id: "matches", label: "Jogos" },
-  { id: "predictions", label: "Palpites" },
-  { id: "scoring", label: "Pontuação" },
+  { id: "catalog", label: "Catálogo" },
   { id: "users", label: "Usuários" },
   { id: "pools", label: "Bolões" },
   { id: "reports", label: "Denúncias" },
   { id: "audit", label: "Auditoria" },
+  { id: "settings", label: "Configurações" },
+];
+
+export const footballSections: Array<{ id: FootballSection; label: string }> = [
+  { id: "overview", label: "Visão geral" },
+  { id: "matches", label: "Partidas" },
+  { id: "knockout", label: "Mata-mata" },
+  { id: "predictions", label: "Palpites" },
+  { id: "results", label: "Resultados" },
+  { id: "settings", label: "Configurações" },
+];
+
+export const customSections: Array<{ id: CustomSection; label: string }> = [
+  { id: "overview", label: "Visão geral" },
+  { id: "builder", label: "Categorias e indicações" },
+  { id: "predictions", label: "Palpites" },
+  { id: "results", label: "Resultados" },
   { id: "settings", label: "Configurações" },
 ];
 

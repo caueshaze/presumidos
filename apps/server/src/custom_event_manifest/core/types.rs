@@ -1,15 +1,36 @@
 use serde::{Deserialize, Serialize};
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 4;
-pub const ARTIST_ROLES: [&str; 10] = ["primary", "featured", "collaborator", "composer", "lyricist", "producer", "performer", "director", "creator", "other"];
-pub const MAX_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
-pub const MAX_ITEMS: usize = 100;
-pub const MAX_OPTIONS_PER_ITEM: usize = 100;
-pub const MAX_LINKS_PER_OPTION: usize = 20;
+pub const CURRENT_SCHEMA_VERSION: u32 = 5;
+pub const ENTITY_KINDS: [&str; 10] = [
+    "person", "group", "movie", "series", "album",
+    "song", "music_video", "team", "podcast", "special",
+];
+pub const LEGACY_ARTIST_ROLES: [&str; 10] = [
+    "primary", "featured", "collaborator", "composer", "lyricist",
+    "producer", "performer", "director", "creator", "other",
+];
+pub const ARTIST_ROLES: [&str; 13] = [
+    "primary", "featured", "collaborator", "composer", "lyricist",
+    "producer", "performer", "director", "creator", "work",
+    "actor", "writer", "other",
+];
 
 fn default_schema_version() -> u32 {
     1
 }
+
+fn default_entity_kind() -> String {
+    "person".into()
+}
+
+fn is_person_kind(kind: &str) -> bool {
+    kind.is_empty() || kind == "person"
+}
+
+pub const MAX_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
+pub const MAX_ITEMS: usize = 100;
+pub const MAX_OPTIONS_PER_ITEM: usize = 100;
+pub const MAX_LINKS_PER_OPTION: usize = 20;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -34,7 +55,7 @@ pub struct CustomEventManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover_asset: Option<AssetReference>,
     pub external_url: Option<String>,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[serde(default, alias = "entities", skip_serializing_if = "Vec::is_empty")]
     pub artists: Vec<ManifestArtist>,
     pub items: Vec<CustomEventManifestItem>,
 }
@@ -44,6 +65,8 @@ pub struct CustomEventManifest {
 pub struct ManifestArtist {
     pub id: String,
     pub name: String,
+    #[serde(default = "default_entity_kind", skip_serializing_if = "is_person_kind")]
+    pub kind: String,
     pub external_reference: Option<String>,
     pub image_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -56,6 +79,8 @@ pub struct CustomEventManifestItem {
     pub external_key: String,
     pub kind: String,
     pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     pub description: Option<String>,
     pub lock_at: String,
     pub reveal_at: String,
@@ -79,9 +104,11 @@ pub struct CustomEventManifestOption {
     pub image_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_asset: Option<AssetReference>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visual_entity_id: Option<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub artist_ids: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(default, alias = "entities", skip_serializing_if = "Option::is_none")]
     pub artists: Option<Vec<OptionArtist>>,
     #[serde(default)]
     pub links: Vec<CustomEventManifestOptionLink>,
@@ -90,6 +117,7 @@ pub struct CustomEventManifestOption {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct OptionArtist {
+    #[serde(alias = "entityId")]
     pub artist_id: String,
     #[serde(default)]
     pub roles: Vec<String>,

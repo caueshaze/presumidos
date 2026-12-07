@@ -60,33 +60,66 @@ pub async fn draft(token: String, id: String) -> Result<BuilderDraft, ServerFnEr
         .cover_asset_id
         .clone()
         .map(|asset_id| format!("/media/assets/{asset_id}/cover"));
-    let rows:Vec<(String,String,String,String,String,i64,Option<i64>,Option<String>,Option<i64>,Option<String>,Option<i64>,Option<i64>,Option<i64>,Option<i64>,Option<i64>)>=sqlx::query_as("SELECT pi.id,pi.kind,pi.title,pi.lock_at,pi.reveal_at,pi.sort_order,pi.tie_break_priority,q.correct_option_id,n.decimal_places,n.unit_label,n.min_value_scaled,n.max_value_scaled,n.result_value_scaled,mq.min_selections,mq.max_selections FROM prediction_items pi LEFT JOIN custom_questions q ON q.item_id=pi.id LEFT JOIN numeric_questions n ON n.item_id=pi.id LEFT JOIN multiple_choice_questions mq ON mq.item_id=pi.id WHERE pi.event_version_id=?1 ORDER BY pi.sort_order,pi.id").bind(&version_id).fetch_all(crate::db::pool()).await.map_err(|e|crate::security::internal_error("event_draft_items",e))?;
+#[derive(sqlx::FromRow)]
+struct DraftItemRow {
+    id: String,
+    kind: String,
+    title: String,
+    category_group: Option<String>,
+    lock_at: String,
+    reveal_at: String,
+    sort_order: i64,
+    tie_break_priority: Option<i64>,
+    correct_option_id: Option<String>,
+    decimal_places: Option<i64>,
+    unit_label: Option<String>,
+    min_value_scaled: Option<i64>,
+    max_value_scaled: Option<i64>,
+    result_value_scaled: Option<i64>,
+    min_selections: Option<i64>,
+    max_selections: Option<i64>,
+}
+
+    let rows: Vec<DraftItemRow> = sqlx::query_as(
+        "SELECT pi.id,pi.kind,pi.title,pi.category_group,pi.lock_at,pi.reveal_at,pi.sort_order,pi.tie_break_priority,q.correct_option_id,n.decimal_places,n.unit_label,n.min_value_scaled,n.max_value_scaled,n.result_value_scaled,mq.min_selections,mq.max_selections FROM prediction_items pi LEFT JOIN custom_questions q ON q.item_id=pi.id LEFT JOIN numeric_questions n ON n.item_id=pi.id LEFT JOIN multiple_choice_questions mq ON mq.item_id=pi.id WHERE pi.event_version_id=?1 ORDER BY pi.sort_order,pi.id",
+    )
+    .bind(&version_id)
+    .fetch_all(crate::db::pool())
+    .await
+    .map_err(|e| crate::security::internal_error("event_draft_items", e))?;
     let mut items = Vec::with_capacity(rows.len());
-    for (
-        id,
-        kind,
-        title,
-        lock_at,
-        reveal_at,
-        sort_order,
-        tie_break_priority,
-        correct_option_id,
-        decimal_places,
-        unit_label,
-        min_scaled,
-        max_scaled,
-        result_scaled,
-        min_selections,
-        max_selections,
-    ) in rows
-    {
-        let option_rows = sqlx::query_as::<_, (String, String, i64, Option<String>, Option<String>)>("SELECT o.id,o.label,o.sort_order,o.image_url,a.id FROM custom_question_options o LEFT JOIN assets a ON a.id=o.image_asset_id WHERE o.item_id=?1 ORDER BY o.sort_order,o.id").bind(&id).fetch_all(crate::db::pool()).await.map_err(|e|crate::security::internal_error("event_draft_options",e))?;
+    for row in rows {
+        let DraftItemRow {
+            id,
+            kind,
+            title,
+            category_group,
+            lock_at,
+            reveal_at,
+            sort_order,
+            tie_break_priority,
+            correct_option_id,
+            decimal_places,
+            unit_label,
+            min_value_scaled: min_scaled,
+            max_value_scaled: max_scaled,
+            result_value_scaled: result_scaled,
+            min_selections,
+            max_selections,
+        } = row;
+        let option_rows = sqlx::query_as::<_, (String, String, i64, Option<String>, Option<String>, Option<String>)>("SELECT o.id,o.label,o.sort_order,o.image_url,a.id,o.visual_entity_id FROM custom_question_options o LEFT JOIN assets a ON a.id=o.image_asset_id WHERE o.item_id=?1 ORDER BY o.sort_order,o.id").bind(&id).fetch_all(crate::db::pool()).await.map_err(|e|crate::security::internal_error("event_draft_options",e))?;
         let mut options = Vec::with_capacity(option_rows.len());
-        for (option_id, label, sort_order, image_url, image_asset_id) in option_rows {
+        for (option_id, label, sort_order, image_url, image_asset_id, visual_entity_id) in option_rows {
             let credits = crate::custom_events::artist_credits(crate::db::pool(), &option_id).await?;
-            let artists: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as("SELECT a.id,a.image_url,a.image_asset_id FROM option_artists oa JOIN artists a ON a.id=oa.artist_id WHERE oa.option_id=?1 ORDER BY oa.sort_order")
+            let artists: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as("SELECT a.id,a.image_url,a.image_asset_id FROM option_entities oa JOIN catalog_entities a ON a.id=oa.entity_id WHERE oa.option_id=?1 ORDER BY oa.sort_order")
                 .bind(&option_id).fetch_all(crate::db::pool()).await.map_err(|e| crate::security::internal_error("event_draft_artists", e))?;
-            let artist_image_url = artists.iter().find_map(|(_, url, asset)| asset.as_ref().map(|id| format!("/media/assets/{id}/card")).or_else(|| url.clone()));
+            let resolve_img = |(_, url, asset): &(String, Option<String>, Option<String>)| -> Option<String> {
+                asset.as_ref().map(|aid| format!("/media/assets/{aid}/card")).or_else(|| url.clone())
+            };
+            let artist_image_url = visual_entity_id
+                .as_ref()
+                .and_then(|vid| artists.iter().find(|(eid, _, _)| eid == vid).and_then(resolve_img))
+                .or_else(|| artists.iter().find_map(resolve_img));
             let artist_ids = artists.into_iter().map(|(id, _, _)| id).collect();
             let links = sqlx::query_as::<_, (String, String, String, i64)>(
                 "SELECT kind,label,url,sort_order FROM option_links WHERE option_id=?1 ORDER BY sort_order,id",
@@ -104,6 +137,7 @@ pub async fn draft(token: String, id: String) -> Result<BuilderDraft, ServerFnEr
                 sort_order,
                 image_url,
                 image_asset_url: image_asset_id.map(|id| format!("/media/assets/{id}/card")),
+                visual_entity_id,
                 artist_ids,
                 artists: credits,
                 artist_image_url,
@@ -114,6 +148,7 @@ pub async fn draft(token: String, id: String) -> Result<BuilderDraft, ServerFnEr
             id,
             kind,
             title,
+            group: category_group,
             lock_at,
             reveal_at,
             sort_order,

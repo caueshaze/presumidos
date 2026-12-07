@@ -7,6 +7,28 @@ pub async fn admin_overview(token: String) -> Result<AdminOverview, ServerFnErro
     require_admin(&token).await?;
     let db = crate::db::pool();
 
+    let active_events: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM events WHERE archived_at IS NULL AND status = 'active'",
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|e| crate::security::internal_error("admin_overview_active_events", e))?;
+    let total_events: (i64,) =
+        sqlx::query_as("SELECT COUNT(*) FROM events WHERE archived_at IS NULL")
+            .fetch_one(db)
+            .await
+            .map_err(|e| crate::security::internal_error("admin_overview_total_events", e))?;
+    let prediction_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM predictions")
+        .fetch_one(db)
+        .await
+        .map_err(|e| crate::security::internal_error("admin_overview_predictions", e))?;
+    let open_reports_count: (i64,) = sqlx::query_as(
+        "SELECT COUNT(*) FROM pool_reports WHERE status IN ('open', 'reviewing')",
+    )
+    .fetch_one(db)
+    .await
+    .map_err(|e| crate::security::internal_error("admin_overview_reports", e))?;
+
     let scheduled_matches: (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM matches
          WHERE finished = 0 AND home_score IS NULL AND away_score IS NULL",
@@ -52,13 +74,13 @@ pub async fn admin_overview(token: String) -> Result<AdminOverview, ServerFnErro
     .await
     .map_err(|e| crate::security::internal_error("admin_overview_missing_predictions", e))?;
 
-    let feed_rows = sqlx::query_as::<_, (String, String, String, Option<String>, String, Option<i64>, Option<i64>, String)>(
-        "SELECT a.id, a.action, m.home_team, a.target_id, m.away_team, m.home_score, m.away_score, a.created_at
+    let feed_rows = sqlx::query_as::<_, (String, String, String, Option<String>, Option<String>, Option<String>, Option<String>, Option<i64>, Option<i64>, String)>(
+        "SELECT a.id, a.action, a.target_type, a.target_id, m.home_team, m.away_team, e.name, m.home_score, m.away_score, a.created_at
          FROM audit_logs a
-         LEFT JOIN matches m ON m.id = a.target_id
-         WHERE a.target_type = 'match'
+         LEFT JOIN matches m ON a.target_type = 'match' AND m.id = a.target_id
+         LEFT JOIN events e ON a.target_type = 'event' AND e.id = a.target_id
          ORDER BY datetime(a.created_at) DESC
-         LIMIT 8",
+         LIMIT 10",
     )
     .fetch_all(db)
     .await
@@ -67,11 +89,14 @@ pub async fn admin_overview(token: String) -> Result<AdminOverview, ServerFnErro
     let activity_feed = feed_rows
         .into_iter()
         .map(
-            |(id, action, home_team, target_id, away_team, home_score, away_score, at)| {
-                let label = if let (Some(home_score), Some(away_score)) = (home_score, away_score) {
-                    format!("{home_team} {home_score}x{away_score} {away_team} atualizado")
-                } else {
-                    format!("{home_team} x {away_team} atualizado")
+            |(id, action, target_type, target_id, home_team, away_team, event_name, home_score, away_score, at)| {
+                let label = match (target_type.as_str(), home_team, away_team, event_name) {
+                    ("match", Some(h), Some(a), _) => match (home_score, away_score) {
+                        (Some(hs), Some(aws)) => format!("{h} {hs}x{aws} {a} ({action})"),
+                        _ => format!("{h} x {a} ({action})"),
+                    },
+                    ("event", _, _, Some(name)) => format!("Edição {name} ({action})"),
+                    _ => format!("{target_type}: {action}"),
                 };
                 AdminActivityItem {
                     id,
@@ -85,6 +110,10 @@ pub async fn admin_overview(token: String) -> Result<AdminOverview, ServerFnErro
         .collect();
 
     Ok(AdminOverview {
+        active_events: active_events.0,
+        total_events: total_events.0,
+        prediction_count: prediction_count.0,
+        open_reports_count: open_reports_count.0,
         scheduled_matches: scheduled_matches.0,
         finalized_matches: finalized_matches.0,
         overdue_matches: overdue_matches.0,
@@ -94,6 +123,33 @@ pub async fn admin_overview(token: String) -> Result<AdminOverview, ServerFnErro
         blocked_user_count: blocked_user_count.0,
         activity_feed,
     })
+}
+
+#[cfg(feature = "server")]
+pub async fn admin_recalculate_event(
+    token: String,
+    event_id: String,
+    csrf_token: String,
+) -> Result<ScoringJob, ServerFnError> {
+    use crate::auth::require_recent_admin;
+    crate::security::apply_security_headers();
+    crate::security::validate_uuid("Edicao", &event_id)?;
+    let session = require_recent_admin(&token).await?;
+    crate::security::require_csrf(&session.csrf_token, &csrf_token)?;
+    let db = crate::db::pool();
+    let headers = crate::security::current_headers();
+    let job = crate::scoring::recalculate_event_breakdowns(&event_id, Some(&session.user_id)).await?;
+    crate::security::append_audit_log(
+        db,
+        Some(&session.user_id),
+        "event_scoring_recalculated",
+        "event",
+        Some(&event_id),
+        Some(&crate::security::client_ip(&headers)),
+        serde_json::json!({ "job_id": job.id }),
+    )
+    .await?;
+    Ok(job)
 }
 
 #[cfg(feature = "server")]

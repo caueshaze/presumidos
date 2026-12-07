@@ -3,25 +3,17 @@ type AdminPanelProps = Record<string, any>;
 
 export function AdminScoringPanel(props: AdminPanelProps) {
   const {
-    tab, setTab, overview, adminUsers, adminPools, adminMatches, selectedMatchAudit,
-    selectedUserPools, breakdown, audit, poolReports, settingsDraft, knockoutReleased,
-    recalcAll, recalcMatch, setMatchResult, setMatchFinished, blockUser, unblockUser,
-    invalidateSessions, triggerPasswordReset, sendPushToUser, sendPushBroadcast,
-    addPoolMember, removePoolMember, saveSettings, updatePoolReportStatus,
-    selectedMatch, selectedUser, selectedPoolId, selectedPoolMembers, availablePoolUsers,
-    selectedUserId, selectedPoolUserToAdd, setSelectedPoolUserToAdd,
-    resultHome, setResultHome, resultAway, setResultAway, penHome, setPenHome, penAway, setPenAway,
-    overrideExpiry, setOverrideExpiry, overrideReason, setOverrideReason,
-    pushTitle, setPushTitle, pushBody, setPushBody, pushUrl, setPushUrl, pushSuccess,
-    adminPushPending, runAdminAction, handleSaveResult, handleSendPushToSelectedUser,
-    handleSendPushBroadcast, handleReopenPrediction, formatKickoff, formatSelectionLabel,
-    MetricCard, TextArea, Button, Card, Label, Select, Input, CheckCircle2, Clock3,
-    Flag, Lock, Send, TimerReset, Trophy, Users, Eye, EyeOff, reportCategoryLabels,
-    reportStatusLabels, reportStatusOptions,
+    eventId, eventName, onRecalculateEvent, recalcEventPending,
+    adminUsers, adminPools, selectedUserPools, breakdown, recalcMatch,
+    selectedMatch, selectedUser, selectedPoolId, selectedUserId,
+    setSelectedUserId, setSelectedPoolId, runAdminAction,
+    Button, Card, Label, Select,
   } = props;
-  return <>
-      {tab === "scoring" && (
-        <div className="mt-6 grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
+  const scopedPools = eventId
+    ? (adminPools.data ?? [])
+    : (selectedUserPools.data ?? adminPools.data ?? []);
+  return (
+        <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
           <Card>
             <div className="grid gap-3">
               <div>
@@ -37,11 +29,7 @@ export function AdminScoringPanel(props: AdminPanelProps) {
               <div>
                 <Label>Bolão</Label>
                 <Select value={selectedPoolId} onChange={(e) => setSelectedPoolId(e.target.value)}>
-                  {selectedUserPools.data?.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.name}
-                    </option>
-                  )) ?? adminPools.data?.map((item) => (
+                  {scopedPools.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
@@ -51,10 +39,30 @@ export function AdminScoringPanel(props: AdminPanelProps) {
             </div>
 
             <div className="mt-5 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={() => selectedMatch && runAdminAction(() => recalcMatch.mutateAsync(selectedMatch.matchRecord.id))}>
+              <Button
+                variant="outline"
+                disabled={!selectedMatch}
+                onClick={() =>
+                  selectedMatch &&
+                  runAdminAction(() =>
+                    recalcMatch.mutateAsync({ matchId: selectedMatch.matchRecord.id, eventId }),
+                  )
+                }
+              >
                 Recalcular jogo selecionado
               </Button>
-              <Button onClick={() => runAdminAction(() => recalcAll.mutateAsync())}>Recalcular tudo</Button>
+              {onRecalculateEvent && (
+                <Button
+                  disabled={recalcEventPending}
+                  onClick={() => {
+                    if (window.confirm(`Recalcular toda a pontuação da edição "${eventName ?? "selecionada"}"?`)) {
+                      void onRecalculateEvent();
+                    }
+                  }}
+                >
+                  {recalcEventPending ? "Recalculando..." : "Recalcular pontuação desta edição"}
+                </Button>
+              )}
             </div>
 
             {selectedUser && (
@@ -102,7 +110,5 @@ export function AdminScoringPanel(props: AdminPanelProps) {
             </div>
           </Card>
         </div>
-      )}
-
-  </>;
+  );
 }

@@ -8,13 +8,13 @@ pub async fn run(stage: &str, actor: &str) {
     if stage == "reused" {
         for i in 0..number {
             let id = uuid::Uuid::new_v4().to_string();
-            sqlx::query("INSERT INTO artists(id,name) VALUES(?1,?2)")
+            sqlx::query("INSERT INTO catalog_entities(id,name) VALUES(?1,?2)")
                 .bind(&id)
                 .bind(format!("Artista {i:04}"))
                 .execute(crate::db::pool())
                 .await
                 .unwrap();
-            sqlx::query("INSERT INTO import_artist_keys(external_key,artist_id) VALUES(?1,?2)")
+            sqlx::query("INSERT INTO import_entity_keys(external_key,entity_id) VALUES(?1,?2)")
                 .bind(format!("artist-{i:04}"))
                 .bind(id)
                 .execute(crate::db::pool())
@@ -52,7 +52,7 @@ pub async fn run(stage: &str, actor: &str) {
     assert_eq!(report.event_id, again.event_id);
     assert_eq!(report.version_id, again.version_id);
     assert_eq!(before, ids(&again.event_id, &again.version_id).await);
-    let counts:(i64,i64,i64)=sqlx::query_as("SELECT (SELECT COUNT(*) FROM artists),(SELECT COUNT(*) FROM option_artists),(SELECT COUNT(*) FROM option_artist_roles)").fetch_one(crate::db::pool()).await.unwrap();
+    let counts:(i64,i64,i64)=sqlx::query_as("SELECT (SELECT COUNT(*) FROM catalog_entities),(SELECT COUNT(*) FROM option_entities),(SELECT COUNT(*) FROM option_entity_roles)").fetch_one(crate::db::pool()).await.unwrap();
     assert_eq!(counts, (number as i64, 1000, 2000));
     println!("BULK_SCALE profile={stage} categories=100 options=1000 artists={number} preview_ms={} apply_ms={} reimport_ms={} baseline_peak_rss_kib={:?} preview_peak_rss_kib={:?} apply_peak_rss_kib={:?}",preview.as_millis(),apply.as_millis(),repeat.as_millis(),baseline,preview_rss,apply_rss);
 }

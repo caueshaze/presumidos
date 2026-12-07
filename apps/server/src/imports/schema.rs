@@ -33,8 +33,10 @@ pub struct BulkImport {
     pub format: String,
     pub schema_version: u32,
     pub event: BulkEvent,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub artists: Vec<BulkArtist>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub entities: Vec<BulkArtist>,
     pub categories: Vec<BulkCategory>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -87,7 +89,11 @@ pub struct BulkOption {
     #[serde(default, skip_serializing_if = "Field::is_missing")]
     pub image_url: Field<String>,
     #[serde(default, skip_serializing_if = "Field::is_missing")]
+    pub visual_entity_key: Field<String>,
+    #[serde(default, skip_serializing_if = "Field::is_missing")]
     pub artists: Field<Vec<BulkCredit>>,
+    #[serde(default, skip_serializing_if = "Field::is_missing")]
+    pub entities: Field<Vec<BulkCredit>>,
 }
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -95,4 +101,31 @@ pub struct BulkCredit {
     pub key: String,
     #[serde(default)]
     pub roles: Vec<String>,
+}
+
+/// Adapt V1 (`artists`) documents into the canonical V2 (`entities`) structure.
+pub fn adapt_v1_to_v2(source: &BulkImport) -> BulkImport {
+    let mut out = source.clone();
+    if out.schema_version == 1 {
+        out.schema_version = 2;
+        out.entities = std::mem::take(&mut out.artists);
+        for category in &mut out.categories {
+            if let Field::Value(options) = &mut category.options {
+                for option in options {
+                    option.entities = std::mem::replace(&mut option.artists, Field::Missing);
+                }
+            }
+        }
+    }
+    for entity in &mut out.entities {
+        if let Field::Value(kind) = &mut entity.kind {
+            let norm = kind.trim().to_lowercase();
+            *kind = if norm == "artist" || norm.is_empty() {
+                "person".into()
+            } else {
+                norm
+            };
+        }
+    }
+    out
 }

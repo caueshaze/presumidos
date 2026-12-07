@@ -1,8 +1,20 @@
 use super::*;
 use crate::{error::ServerFnError, models::*};
 
+#[allow(dead_code)]
 pub async fn list_admin_predictions(
     token: String,
+    match_id: Option<String>,
+    user_id: Option<String>,
+    pool_id: Option<String>,
+    missing_only: bool,
+) -> Result<Vec<AdminPredictionRow>, ServerFnError> {
+    list_admin_predictions_for_event(token, None, match_id, user_id, pool_id, missing_only).await
+}
+
+pub async fn list_admin_predictions_for_event(
+    token: String,
+    event_id: Option<String>,
     match_id: Option<String>,
     user_id: Option<String>,
     pool_id: Option<String>,
@@ -12,6 +24,13 @@ pub async fn list_admin_predictions(
 
     crate::security::apply_security_headers();
     require_admin(&token).await?;
+    let event_id = match event_id {
+        Some(value) if !value.trim().is_empty() => {
+            crate::security::validate_uuid("Edicao", &value)?;
+            Some(value)
+        }
+        _ => None,
+    };
     let db = crate::db::pool();
     let lock_minutes = prediction_lock_minutes().await?;
     let rows = sqlx::query_as::<_, PredictionAdminRow>(
@@ -40,15 +59,18 @@ pub async fn list_admin_predictions(
          FROM pool_members pm
          JOIN users u ON u.id = pm.user_id
          JOIN pools p ON p.id = pm.pool_id
-         JOIN matches m
+         JOIN prediction_items pi ON pi.event_id = p.event_id AND pi.event_version_id = p.event_version_id
+         JOIN matches m ON m.prediction_item_id = pi.id
          LEFT JOIN predictions pr ON pr.user_id = u.id AND pr.pool_id = p.id AND pr.match_id = m.id
          LEFT JOIN prediction_admin_overrides o
                 ON o.user_id = u.id
                AND o.match_id = m.id
                AND o.revoked_at IS NULL
                AND datetime(o.expires_at) > datetime('now')
+         WHERE (?1 IS NULL OR p.event_id = ?1)
          ORDER BY datetime(m.kickoff) ASC, p.name COLLATE NOCASE, u.username COLLATE NOCASE",
     )
+    .bind(&event_id)
     .fetch_all(db)
     .await
     .map_err(|e| crate::security::internal_error("list_admin_predictions", e))?;
@@ -134,4 +156,104 @@ pub async fn list_admin_predictions(
     }
 
     Ok(items)
+}
+
+#[cfg_attr(feature = "server", derive(sqlx::FromRow))]
+struct CustomPredictionAdminRow {
+    user_id: String,
+    username: String,
+    pool_id: String,
+    pool_name: String,
+    item_id: String,
+    item_title: String,
+    item_kind: String,
+    lock_at: String,
+    summary: Option<String>,
+}
+
+pub async fn list_admin_custom_predictions(
+    token: String,
+    event_id: String,
+    item_id: Option<String>,
+    user_id: Option<String>,
+    pool_id: Option<String>,
+    missing_only: bool,
+) -> Result<Vec<AdminCustomPredictionRow>, ServerFnError> {
+    use crate::auth::require_admin;
+
+    crate::security::apply_security_headers();
+    require_admin(&token).await?;
+    crate::security::validate_uuid("Edicao", &event_id)?;
+    let db = crate::db::pool();
+    let rows = sqlx::query_as::<_, CustomPredictionAdminRow>(
+        "SELECT u.id AS user_id,
+                u.username AS username,
+                p.id AS pool_id,
+                p.name AS pool_name,
+                pi.id AS item_id,
+                pi.title AS item_title,
+                pi.kind AS item_kind,
+                pi.lock_at AS lock_at,
+                CASE
+                    WHEN pi.kind = 'single_choice' THEN (
+                        SELECT o.label FROM custom_prediction_values v
+                        JOIN custom_question_options o ON o.id = v.option_id
+                        WHERE v.prediction_id = pr.id LIMIT 1
+                    )
+                    WHEN pi.kind = 'numeric' THEN (
+                        SELECT CAST(v.value_scaled AS TEXT) FROM numeric_prediction_values v
+                        WHERE v.prediction_id = pr.id LIMIT 1
+                    )
+                    WHEN pi.kind = 'multiple_choice' THEN (
+                        SELECT GROUP_CONCAT(o.label, ', ') FROM multiple_choice_prediction_options mp
+                        JOIN custom_question_options o ON o.id = mp.option_id
+                        WHERE mp.prediction_id = pr.id
+                    )
+                    ELSE NULL
+                END AS summary
+         FROM pool_members pm
+         JOIN users u ON u.id = pm.user_id
+         JOIN pools p ON p.id = pm.pool_id
+         JOIN prediction_items pi ON pi.event_id = p.event_id AND pi.event_version_id = p.event_version_id
+         LEFT JOIN predictions pr ON pr.user_id = u.id AND pr.pool_id = p.id AND pr.item_id = pi.id
+         WHERE p.event_id = ?1
+           AND (?2 IS NULL OR pi.id = ?2)
+           AND (?3 IS NULL OR u.id = ?3)
+           AND (?4 IS NULL OR p.id = ?4)
+         ORDER BY pi.sort_order ASC, p.name COLLATE NOCASE, u.username COLLATE NOCASE",
+    )
+    .bind(&event_id)
+    .bind(&item_id)
+    .bind(&user_id)
+    .bind(&pool_id)
+    .fetch_all(db)
+    .await
+    .map_err(|e| crate::security::internal_error("list_admin_custom_predictions", e))?;
+
+    let now = chrono::Utc::now();
+    Ok(rows
+        .into_iter()
+        .filter_map(|row| {
+            let missing = row.summary.as_deref().is_none_or(|s| s.trim().is_empty());
+            if missing_only && !missing {
+                return None;
+            }
+            let locked = chrono::DateTime::parse_from_rfc3339(&row.lock_at)
+                .map(|dt| now >= dt.with_timezone(&chrono::Utc))
+                .unwrap_or(false);
+            Some(AdminCustomPredictionRow {
+                user_id: row.user_id,
+                username: row.username,
+                pool_id: row.pool_id,
+                pool_name: row.pool_name,
+                item_id: row.item_id,
+                item_title: row.item_title,
+                item_kind: row.item_kind,
+                lock_at: row.lock_at,
+                summary: row.summary,
+                locked,
+                missing,
+            })
+        })
+        .collect())
 }

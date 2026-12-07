@@ -93,6 +93,14 @@ habilitando isso explicitamente no build.
 Também existe `DEV_DISABLE_AUTH_EMAILS=true` para pular o envio de email de
 cadastro/reset em desenvolvimento; os códigos aparecem no terminal.
 
+O enriquecimento administrativo do Catálogo pode consultar a API v3 do TMDB.
+Para habilitá-lo, configure `TMDB_READ_ACCESS_TOKEN` apenas no ambiente do
+backend; sem o token, o restante do sistema continua funcionando normalmente.
+As imagens escolhidas permanecem referenciadas por URL TMDB e não são copiadas
+para o armazenamento permanente do Presumidos. O rodapé contém a atribuição e
+o logotipo exigidos pelo TMDB. Consulte os termos aplicáveis ao seu uso,
+especialmente antes de operar em contexto comercial.
+
 **Terminal 1 — backend (API em `:8080`):**
 
 ```bash

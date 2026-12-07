@@ -27,3 +27,5 @@ pub(crate) use apply::*;
 
 #[cfg(test)]
 mod apply_tests;
+#[cfg(test)]
+mod v2_tests;

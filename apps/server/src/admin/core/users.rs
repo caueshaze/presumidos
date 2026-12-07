@@ -63,7 +63,7 @@ pub async fn list_user_pools(
         "SELECT p.id, p.event_id, p.name, p.invite_code,
                 (SELECT COUNT(*) FROM pool_members pm2 WHERE pm2.pool_id = p.id) AS member_count,
                 p.created_by, p.description, p.visible_rules, p.join_closed_at,p.predictions_closed_at,p.closed_at,p.reopened_at,
-                e.name AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at
+                e.name AS event_name,e.slug AS event_slug,e.kind AS event_kind,e.status AS event_status,e.ends_at AS event_ends_at,e.theme_key AS event_theme_key
          FROM pools p
          JOIN events e ON e.id=p.event_id
          JOIN pool_members pm ON pm.pool_id = p.id
@@ -79,13 +79,16 @@ pub async fn list_user_pools(
         .into_iter()
         .map(|row| PoolSummary {
             id: row.id,
-            event: crate::pools::event_summary(
-                row.event_id.clone(),
-                row.event_name,
-                row.event_slug,
-                row.event_kind,
-                row.event_status,
-                row.event_ends_at,
+            event: crate::pools::event_summary_with_theme(
+                crate::pools::event_summary(
+                    row.event_id.clone(),
+                    row.event_name,
+                    row.event_slug,
+                    row.event_kind,
+                    row.event_status,
+                    row.event_ends_at,
+                ),
+                row.event_theme_key,
             ),
             event_id: row.event_id,
             name: row.name,

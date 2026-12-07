@@ -37,7 +37,7 @@ async fn shared_artists_support_one_hundred_categories() {
             .options
             .iter()
             .all(|option| option.artist_ids == vec![artist.clone()])));
-    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM option_artists WHERE artist_id=?1")
+    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM option_entities WHERE entity_id=?1")
         .bind(&artist)
         .fetch_one(crate::db::pool())
         .await

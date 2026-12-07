@@ -31,11 +31,15 @@ pub(crate) struct CreateEventBody {
     pub(crate) name: String,
     pub(crate) starts_at: Option<String>,
     pub(crate) ends_at: Option<String>,
+    #[serde(default)]
+    pub(crate) theme_key: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CreateItemBody {
     pub(crate) title: String,
+    #[serde(default)]
+    pub(crate) group: Option<String>,
     pub(crate) lock_at: String,
     pub(crate) reveal_at: String,
 }
@@ -43,6 +47,8 @@ pub(crate) struct CreateItemBody {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CreateNumericItemBody {
     pub(crate) title: String,
+    #[serde(default)]
+    pub(crate) group: Option<String>,
     pub(crate) lock_at: String,
     pub(crate) reveal_at: String,
     pub(crate) decimal_places: i64,
@@ -54,6 +60,8 @@ pub(crate) struct CreateNumericItemBody {
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CreateMultipleChoiceItemBody {
     pub(crate) title: String,
+    #[serde(default)]
+    pub(crate) group: Option<String>,
     pub(crate) lock_at: String,
     pub(crate) reveal_at: String,
     pub(crate) min_selections: i64,
@@ -79,11 +87,15 @@ pub(crate) struct UpdateEventBody {
     pub(crate) description: Option<String>,
     pub(crate) cover_url: Option<String>,
     pub(crate) external_url: Option<String>,
+    #[serde(default)]
+    pub(crate) theme_key: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct UpdateItemBody {
     pub(crate) title: String,
+    #[serde(default)]
+    pub(crate) group: Option<String>,
     pub(crate) lock_at: String,
     pub(crate) reveal_at: String,
 }

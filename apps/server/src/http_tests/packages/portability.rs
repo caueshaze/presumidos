@@ -44,7 +44,7 @@ async fn ids(
     .unwrap();
     let options = sqlx::query_as("SELECT o.external_key,o.id FROM custom_question_options o JOIN prediction_items i ON i.id=o.item_id WHERE i.event_id=?1 ORDER BY o.external_key").bind(event).fetch_all(db).await.unwrap();
     let artists = sqlx::query_as(
-        "SELECT external_key,artist_id FROM import_artist_keys ORDER BY external_key",
+        "SELECT external_key,entity_id FROM import_entity_keys ORDER BY external_key",
     )
     .fetch_all(db)
     .await
@@ -147,7 +147,7 @@ async fn mapped_package_survives_transfer_and_bulk_reimport() {
         } else {
             let package = fs::read(root.join("event.zip")).unwrap();
             let other = uuid::Uuid::new_v4().to_string();
-            sqlx::query("INSERT INTO artists(id,name) VALUES(?1,'Outro')")
+            sqlx::query("INSERT INTO catalog_entities(id,name) VALUES(?1,'Outro')")
                 .bind(&other)
                 .execute(crate::db::pool())
                 .await
@@ -164,7 +164,7 @@ async fn mapped_package_survives_transfer_and_bulk_reimport() {
             );
             // Simulate a concurrent conflicting mapping after preview.
             sqlx::query(
-                "INSERT INTO import_artist_keys(external_key,artist_id) VALUES('artist-a',?1)",
+                "INSERT INTO import_entity_keys(external_key,entity_id) VALUES('artist-a',?1)",
             )
             .bind(&other)
             .execute(crate::db::pool())

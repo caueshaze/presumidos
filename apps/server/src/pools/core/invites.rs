@@ -31,6 +31,7 @@ pub async fn public_invite_preview(
             return Ok(PublicPoolInvitePreview {
                 pool_name: None,
                 event_name: None,
+                theme_key: None,
                 event_description: None,
                 cover_asset_url: None,
                 cover_url: None,
@@ -50,6 +51,7 @@ pub async fn public_invite_preview(
         return Ok(PublicPoolInvitePreview {
             pool_name: None,
             event_name: None,
+            theme_key: None,
             event_description: None,
             cover_asset_url: None,
             cover_url: None,
@@ -116,6 +118,7 @@ pub async fn public_invite_preview(
     Ok(PublicPoolInvitePreview {
         pool_name: Some(invite.pool_name),
         event_name: Some(invite.event_name),
+        theme_key: invite.event_theme_key,
         event_description: invite.event_description,
         cover_asset_url: invite
             .cover_asset_id

@@ -31,11 +31,11 @@ pub(crate) async fn insert_option(
     } else {
         None
     };
-    sqlx::query("INSERT INTO custom_question_options(id,item_id,external_key,label,sort_order,image_url,image_asset_id) VALUES(?1,?2,?3,?4,?5,?6,?7)")
-        .bind(&id).bind(item_id).bind(&option.external_key).bind(&option.label).bind(sort as i64).bind(&option.image_url).bind(&image_asset_id)
+    sqlx::query("INSERT INTO custom_question_options(id,item_id,external_key,label,sort_order,image_url,image_asset_id,visual_entity_id) VALUES(?1,?2,?3,?4,?5,?6,?7,?8)")
+        .bind(&id).bind(item_id).bind(&option.external_key).bind(&option.label).bind(sort as i64).bind(&option.image_url).bind(&image_asset_id).bind(&option.visual_entity_id)
         .execute(&mut **tx).await.map_err(|e| crate::security::internal_error("manifest_option",e))?;
     for (sort, participant) in option_participants(option).iter().enumerate() {
-        sqlx::query("INSERT INTO option_artists(option_id,artist_id,sort_order) VALUES(?1,?2,?3)")
+        sqlx::query("INSERT INTO option_entities(option_id,entity_id,sort_order) VALUES(?1,?2,?3)")
             .bind(&id)
             .bind(&participant.artist_id)
             .bind(sort as i64)
@@ -44,7 +44,7 @@ pub(crate) async fn insert_option(
             .map_err(|e| crate::security::internal_error("manifest_option_artist", e))?;
         for role in &participant.roles {
             sqlx::query(
-                "INSERT INTO option_artist_roles(option_id,artist_id,role) VALUES(?1,?2,?3)",
+                "INSERT INTO option_entity_roles(option_id,entity_id,role) VALUES(?1,?2,?3)",
             )
             .bind(&id)
             .bind(&participant.artist_id)
@@ -69,7 +69,7 @@ pub(crate) async fn insert_items(
 ) -> Result<(), ServerFnError> {
     for (sort, item) in m.items.iter().enumerate() {
         let id = uuid::Uuid::new_v4().to_string();
-        sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,description,lock_at,reveal_at,sort_order,tie_break_priority,status) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,'open')").bind(&id).bind(event_id).bind(version_id).bind(&item.external_key).bind(&item.kind).bind(&item.title).bind(&item.description).bind(&item.lock_at).bind(&item.reveal_at).bind(sort as i64).bind(item.tie_break_priority).execute(&mut **tx).await.map_err(|e| crate::security::internal_error("manifest_item",e))?;
+        sqlx::query("INSERT INTO prediction_items(id,event_id,event_version_id,external_key,kind,title,category_group,description,lock_at,reveal_at,sort_order,tie_break_priority,status) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,'open')").bind(&id).bind(event_id).bind(version_id).bind(&item.external_key).bind(&item.kind).bind(&item.title).bind(&item.group).bind(&item.description).bind(&item.lock_at).bind(&item.reveal_at).bind(sort as i64).bind(item.tie_break_priority).execute(&mut **tx).await.map_err(|e| crate::security::internal_error("manifest_item",e))?;
         match item.kind.as_str() {
             "single_choice" => {
                 sqlx::query("INSERT INTO custom_questions(item_id,points) VALUES(?1,1)")
@@ -202,8 +202,8 @@ pub(crate) async fn apply_manifest_with_mappings(
         } else {
             None
         };
-        sqlx::query("INSERT INTO artists(id,name,external_reference,image_url,image_asset_id) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(id) DO NOTHING")
-            .bind(&artist.id).bind(&artist.name).bind(&artist.external_reference).bind(&artist.image_url).bind(asset_id)
+        sqlx::query("INSERT INTO catalog_entities(id,name,kind,external_reference,image_url,image_asset_id) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(id) DO NOTHING")
+            .bind(&artist.id).bind(&artist.name).bind(&artist.kind).bind(&artist.external_reference).bind(&artist.image_url).bind(asset_id)
             .execute(&mut *tx).await.map_err(|e| crate::security::internal_error("manifest_artist_insert", e))?;
     }
     let action = if current.as_ref().is_some_and(|old| old == m) {

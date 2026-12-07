@@ -10,10 +10,11 @@ function normalizeAdminUserRecord(
   };
 }
 
-export function useAdminPools() {
+export function useAdminPools(eventId?: string) {
+  const query = eventId ? `?eventId=${encodeURIComponent(eventId)}` : "";
   return useQuery({
-    queryKey: ["admin-pools"],
-    queryFn: () => api.get<PoolSummary[]>("/admin/pools"),
+    queryKey: ["admin-pools", eventId ?? null],
+    queryFn: () => api.get<PoolSummary[]>(`/admin/pools${query}`),
   });
 }
 
