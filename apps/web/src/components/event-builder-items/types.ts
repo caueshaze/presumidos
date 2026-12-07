@@ -1,3 +1,4 @@
+import type { ArtistCredit } from "@/components/ArtistCredits";
 import type { OptionLink } from "@/types";
 
 export type Option = {
@@ -5,6 +6,9 @@ export type Option = {
   label: string;
   imageUrl?: string | null;
   imageAssetUrl?: string | null;
+  artistIds?: string[];
+  artists?: ArtistCredit[];
+  artistImageUrl?: string | null;
   links?: OptionLink[];
 };
 export type Item = {

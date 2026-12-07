@@ -114,6 +114,7 @@ pub async fn ensure_working_revision(event_id: &str, actor: &str) -> Result<Stri
                 cover_url: event.7.clone(),
                 cover_asset: None,
                 external_url: None,
+                artists: Vec::new(),
                 items: Vec::new(),
             };
             let fp = draft_fingerprint(&m.slug);

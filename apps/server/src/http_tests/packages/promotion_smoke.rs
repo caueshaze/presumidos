@@ -25,7 +25,7 @@ async fn package_promotion_two_sqlite_smoke() {
     ] {
         let status = Command::new(&executable)
             .arg("--exact")
-            .arg("http_tests::package_promotion_two_sqlite_smoke")
+            .arg("http_tests::packages::promotion_smoke::package_promotion_two_sqlite_smoke")
             .arg("--ignored")
             .arg("--nocapture")
             .env("PACKAGE_SMOKE_ROOT", &root)

@@ -5,11 +5,9 @@ mod tests {
     use std::io::Cursor;
 
     fn seed_asset_test_env() {
-        std::env::set_var("APP_ENV", "test");
-        std::env::set_var(
-            "ADMIN_BOOTSTRAP_SECRET",
-            "bootstrap-secret-super-seguro-0123456789abcdef",
-        );
+        // Asset normalization reads global settings before the HTTP test
+        // server starts. Never let it initialize settings from the real .env.
+        crate::http_tests::seed_http_test_env();
     }
 
     fn fixture(format: ImageOutputFormat, width: u32, height: u32) -> Vec<u8> {

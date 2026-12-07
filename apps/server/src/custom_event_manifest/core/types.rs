@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 
-pub const CURRENT_SCHEMA_VERSION: u32 = 2;
+pub const CURRENT_SCHEMA_VERSION: u32 = 4;
+pub const ARTIST_ROLES: [&str; 10] = ["primary", "featured", "collaborator", "composer", "lyricist", "producer", "performer", "director", "creator", "other"];
 pub const MAX_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
 pub const MAX_ITEMS: usize = 100;
 pub const MAX_OPTIONS_PER_ITEM: usize = 100;
@@ -33,7 +34,20 @@ pub struct CustomEventManifest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cover_asset: Option<AssetReference>,
     pub external_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub artists: Vec<ManifestArtist>,
     pub items: Vec<CustomEventManifestItem>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestArtist {
+    pub id: String,
+    pub name: String,
+    pub external_reference: Option<String>,
+    pub image_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_asset: Option<AssetReference>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -65,8 +79,20 @@ pub struct CustomEventManifestOption {
     pub image_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub image_asset: Option<AssetReference>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub artist_ids: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub artists: Option<Vec<OptionArtist>>,
     #[serde(default)]
     pub links: Vec<CustomEventManifestOptionLink>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct OptionArtist {
+    pub artist_id: String,
+    #[serde(default)]
+    pub roles: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

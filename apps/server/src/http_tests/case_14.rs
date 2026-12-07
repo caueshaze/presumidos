@@ -29,12 +29,12 @@ async fn event_builder_draft_lifecycle_enforces_owner_publish_and_pool_scoring()
         .await
         .expect("criar sem csrf");
     assert_eq!(invalid.status(), reqwest::StatusCode::FORBIDDEN);
-    let event: serde_json::Value = owner.post(format!("{base}/api/custom/events")).header("X-CSRF-Token", &owner_csrf).json(&json!({"name":"Premiação Builder","startsAt":"2026-10-01T18:00:00Z","endsAt":"2026-10-01T22:00:00Z"})).send().await.expect("criar draft").json().await.expect("json do draft");
+    let event: serde_json::Value = owner.post(format!("{base}/api/custom/events")).header("X-CSRF-Token", &owner_csrf).json(&json!({"name":"Premiação Builder","startsAt":"2099-10-01T18:00:00Z","endsAt":"2099-10-01T22:00:00Z"})).send().await.expect("criar draft").json().await.expect("json do draft");
     let event_id = event["id"].as_str().expect("id").to_string();
     assert_eq!(event["status"], "draft");
-    let forbidden = other.post(format!("{base}/api/custom/events/{event_id}/items")).header("X-CSRF-Token", &other_csrf).json(&json!({"title":"Invasão","lockAt":"2026-10-01T18:00:00Z","revealAt":"2026-10-01T19:00:00Z"})).send().await.expect("tentativa de outro usuario");
+    let forbidden = other.post(format!("{base}/api/custom/events/{event_id}/items")).header("X-CSRF-Token", &other_csrf).json(&json!({"title":"Invasão","lockAt":"2099-10-01T18:00:00Z","revealAt":"2099-10-01T19:00:00Z"})).send().await.expect("tentativa de outro usuario");
     assert_eq!(forbidden.status(), reqwest::StatusCode::BAD_REQUEST);
-    let item: serde_json::Value = owner.post(format!("{base}/api/custom/events/{event_id}/items")).header("X-CSRF-Token", &owner_csrf).json(&json!({"title":"Melhor café","lockAt":"2026-10-01T18:00:00Z","revealAt":"2026-10-01T19:00:00Z"})).send().await.expect("criar pergunta").json().await.expect("json da pergunta");
+    let item: serde_json::Value = owner.post(format!("{base}/api/custom/events/{event_id}/items")).header("X-CSRF-Token", &owner_csrf).json(&json!({"title":"Melhor café","lockAt":"2099-10-01T18:00:00Z","revealAt":"2099-10-01T19:00:00Z"})).send().await.expect("criar pergunta").json().await.expect("json da pergunta");
     let item_id = item["id"].as_str().expect("item id");
     let mut option_ids = Vec::new();
     for label in ["Coado", "Máquina", "Solúvel"] {
@@ -92,8 +92,14 @@ async fn event_builder_draft_lifecycle_enforces_owner_publish_and_pool_scoring()
         .await
         .expect("publicar");
     assert!(published.status().is_success());
-    let immutable = owner.post(format!("{base}/api/custom/events/{event_id}/items")).header("X-CSRF-Token", &owner_csrf).json(&json!({"title":"Tarde","lockAt":"2026-10-01T18:00:00Z","revealAt":"2026-10-01T19:00:00Z"})).send().await.expect("editar publicado");
-    assert_eq!(immutable.status(), reqwest::StatusCode::BAD_REQUEST);
+    let revision = owner.post(format!("{base}/api/custom/events/{event_id}/items")).header("X-CSRF-Token", &owner_csrf).json(&json!({"title":"Tarde","lockAt":"2099-10-01T18:00:00Z","revealAt":"2099-10-01T19:00:00Z"})).send().await.expect("editar revisão");
+    assert!(revision.status().is_success());
+    let published_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM prediction_items pi JOIN events e ON pi.event_version_id=e.current_published_version_id WHERE e.id=?1")
+        .bind(&event_id).fetch_one(crate::db::pool()).await.unwrap();
+    assert_eq!(
+        published_count.0, 1,
+        "edição da revisão não muda a versão publicada"
+    );
     let pool: serde_json::Value = owner
         .post(format!("{base}/api/pools"))
         .header("X-CSRF-Token", &owner_csrf)

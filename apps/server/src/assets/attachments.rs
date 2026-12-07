@@ -40,6 +40,37 @@ async fn attach(
     .await
 }
 
+pub async fn upload_artist_image(
+    artist_id: &str,
+    bytes: Vec<u8>,
+    actor: &str,
+) -> Result<AssetResponse, ServerFnError> {
+    crate::security::validate_uuid("Artista", artist_id)?;
+    let exists: (i64,) = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM artists WHERE id=?1)")
+        .bind(artist_id)
+        .fetch_one(crate::db::pool())
+        .await
+        .map_err(|e| crate::security::internal_error("artist_image_find", e))?;
+    if exists.0 == 0 {
+        return Err(crate::security::public_error("Artista não encontrado."));
+    }
+    let normalized = normalize_image(&bytes)?;
+    let asset_id = persist_asset(&normalized, actor).await?;
+    let updated = sqlx::query("UPDATE artists SET image_asset_id=?2,image_url=NULL,updated_at=datetime('now') WHERE id=?1")
+        .bind(artist_id).bind(&asset_id).execute(crate::db::pool()).await;
+    match updated {
+        Ok(result) if result.rows_affected() == 1 => response_for(&asset_id).await,
+        Ok(_) => {
+            let _ = remove_unreferenced_asset(&normalized.sha256).await;
+            Err(crate::security::public_error("Artista não encontrado."))
+        }
+        Err(e) => {
+            let _ = remove_unreferenced_asset(&normalized.sha256).await;
+            Err(crate::security::internal_error("artist_image_attach", e))
+        }
+    }
+}
+
 pub async fn upload_cover(
     token: String,
     event_id: String,
@@ -150,4 +181,3 @@ pub async fn remove_option(
     )
     .await
 }
-

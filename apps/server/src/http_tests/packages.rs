@@ -11,6 +11,10 @@ mod builder_http;
 mod builder_package_export;
 #[path = "packages/builder_setup.rs"]
 mod builder_setup;
+#[path = "packages/bulk_stress.rs"]
+mod bulk_stress;
+#[path = "packages/portability.rs"]
+mod portability;
 use builder_setup::*;
 #[path = "packages/dev_a.rs"]
 mod dev_a;
@@ -156,3 +160,6 @@ pub(super) async fn run_package_smoke_stage(stage: &str) {
         _ => panic!("stage de package smoke desconhecido: {stage}"),
     }
 }
+
+#[path = "packages/shared_artists.rs"]
+mod shared_artists;

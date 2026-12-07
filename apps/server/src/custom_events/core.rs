@@ -13,6 +13,9 @@ pub struct BuilderOption {
     pub sort_order: i64,
     pub image_url: Option<String>,
     pub image_asset_url: Option<String>,
+    pub artist_ids: Vec<String>,
+    pub artists: Vec<crate::models::ArtistCredit>,
+    pub artist_image_url: Option<String>,
     pub links: Vec<BuilderOptionLink>,
 }
 #[derive(Clone, Deserialize, Serialize)]

@@ -30,6 +30,10 @@ mod db;
 mod email;
 mod event_package;
 mod event_package_preview;
+#[cfg(feature = "server")]
+mod event_package_mappings;
+#[cfg(feature = "server")]
+mod imports;
 mod events;
 #[path = "main/invite_page.rs"]
 mod invite_page;

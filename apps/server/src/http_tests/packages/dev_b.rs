@@ -30,7 +30,7 @@ pub(super) async fn run(
         .fetch_one(crate::db::pool())
         .await
         .expect("asset id B");
-    sqlx::query("UPDATE events SET name='Evento de promoção atualizado',description='Descrição editorial B',cover_asset_id=?2 WHERE id=?1")
+    sqlx::query("UPDATE event_versions SET name='Evento de promoção atualizado',description='Descrição editorial B',cover_asset_id=?2 WHERE event_id=?1 AND state='working'")
                 .bind(&event.0).bind(&asset.0).execute(crate::db::pool()).await.expect("metadata B");
     let option: (String,) = sqlx::query_as("SELECT o.id FROM custom_question_options o JOIN prediction_items pi ON pi.id=o.item_id WHERE pi.event_id=?1 AND o.external_key='a'").bind(&event.0).fetch_one(crate::db::pool()).await.expect("option B");
     sqlx::query("UPDATE custom_question_options SET image_asset_id=?2 WHERE id=?1")

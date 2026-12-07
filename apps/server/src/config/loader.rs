@@ -3,6 +3,12 @@ use std::path::Path;
 
 pub fn settings() -> &'static AppConfig {
     CONFIG.get_or_init(|| {
+        #[cfg(test)]
+        if std::env::var_os("PRESUMIDOS_TEST_CONFIG_READY").is_none() {
+            // A unit test may touch settings before any HTTP fixture runs.
+            // Never initialize the test process from the workspace's .env.
+            crate::http_tests::seed_http_test_env();
+        }
         let _ = dotenvy::dotenv();
 
         let app_env =

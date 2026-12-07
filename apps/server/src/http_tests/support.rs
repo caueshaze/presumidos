@@ -16,6 +16,7 @@ pub(crate) struct ErrorPayload {
 }
 
 pub(crate) fn seed_http_test_env() {
+    std::env::set_var("PRESUMIDOS_TEST_CONFIG_READY", "1");
     let db_path =
         std::env::temp_dir().join(format!("presumidos-http-test-{}.db", uuid::Uuid::new_v4()));
     std::env::set_var("APP_ENV", "test");

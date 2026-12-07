@@ -12,13 +12,15 @@ use zip::read::ZipArchive;
 use zip::write::FileOptions;
 
 const MAX_PACKAGE_BYTES: usize = 128 * 1024 * 1024;
-const MAX_PACKAGE_ENTRIES: usize = 128;
+// At most one cover, 100 × 100 option images and 10,000 artist images.
+const MAX_PACKAGE_ENTRIES: usize = 20_003;
 const MAX_PACKAGE_UNCOMPRESSED: usize = 100 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct ParsedPackage {
     pub manifest: CustomEventManifest,
     pub assets: HashMap<String, Vec<u8>>,
+    pub mappings: Option<crate::event_package_mappings::PackageMappings>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -42,6 +44,11 @@ fn expected_hashes(manifest: &CustomEventManifest) -> HashSet<String> {
     let mut hashes = HashSet::new();
     if let Some(asset) = &manifest.cover_asset {
         hashes.insert(asset.sha256.clone());
+    }
+    for artist in &manifest.artists {
+        if let Some(asset) = &artist.image_asset {
+            hashes.insert(asset.sha256.clone());
+        }
     }
     for item in &manifest.items {
         for option in &item.options {
@@ -78,6 +85,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedPackage, ServerFnError> {
         ));
     }
     let mut manifest_json = None;
+    let mut mapping_json = None;
     let mut assets = HashMap::new();
     let mut uncompressed = 0usize;
     for index in 0..archive.len() {
@@ -120,6 +128,13 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedPackage, ServerFnError> {
                 &mut file,
                 crate::custom_event_manifest::MAX_MANIFEST_BYTES,
             )?);
+        } else if file.name() == "import-mappings.json" {
+            if mapping_json.is_some() {
+                return Err(crate::security::public_error(
+                    "Mapeamentos duplicados no pacote.",
+                ));
+            }
+            mapping_json = Some(crate::assets::read_limited(&mut file, 8 * 1024 * 1024)?);
         } else if let Some(hash) = validate_asset_name(file.name()) {
             if declared_size > crate::config::settings().asset_max_upload_bytes {
                 return Err(crate::security::public_error(
@@ -138,7 +153,7 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedPackage, ServerFnError> {
             );
         } else {
             return Err(crate::security::public_error(
-                "O pacote só pode conter manifest.json e assets/<sha256>.webp.",
+                "O pacote só pode conter manifest.json, import-mappings.json e assets/<sha256>.webp.",
             ));
         }
     }
@@ -152,6 +167,15 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedPackage, ServerFnError> {
     // import v1 compatível com o estado exportado v2 e preserva NoChange na
     // segunda importação.
     manifest.schema_version = crate::custom_event_manifest::CURRENT_SCHEMA_VERSION;
+    let mappings = mapping_json
+        .map(|bytes| {
+            serde_json::from_slice::<crate::event_package_mappings::PackageMappings>(&bytes)
+                .map_err(|_| crate::security::public_error("Mapeamentos JSON inválidos."))
+        })
+        .transpose()?;
+    if let Some(mappings) = &mappings {
+        mappings.validate(&manifest)?;
+    }
     let expected = expected_hashes(&manifest);
     if expected.len() != assets.len() || expected.iter().any(|hash| !assets.contains_key(hash)) {
         return Err(crate::security::public_error(
@@ -161,27 +185,15 @@ pub fn parse(bytes: &[u8]) -> Result<ParsedPackage, ServerFnError> {
     for (hash, bytes) in &assets {
         crate::assets::validate_package_master(bytes, hash)?;
     }
-    Ok(ParsedPackage { manifest, assets })
-}
-
-pub async fn preview(bytes: &[u8]) -> Result<PackagePreview, ServerFnError> {
-    let package = parse(bytes)?;
-    let plan = crate::custom_event_manifest::preview_manifest(
-        &package.manifest,
-        &package.assets.keys().cloned().collect::<HashSet<_>>(),
-    )
-    .await?;
-    let mut existing = 0usize;
-    for hash in expected_hashes(&package.manifest) {
-        existing += crate::assets::has_complete_asset(&hash).await? as usize;
-    }
-    Ok(PackagePreview {
-        manifest: plan,
-        asset_count: package.assets.len(),
-        existing_asset_count: existing,
-        added_asset_count: package.assets.len().saturating_sub(existing),
+    Ok(ParsedPackage {
+        manifest,
+        assets,
+        mappings,
     })
 }
+
+mod preview;
+pub use preview::preview;
 
 pub async fn apply(
     bytes: &[u8],
@@ -221,10 +233,11 @@ pub async fn apply(
         }
         return Err(error);
     }
-    let result = crate::custom_event_manifest::apply_normalized(
+    let result = crate::custom_event_manifest::apply_manifest_with_mappings(
         &package.manifest,
         expected_fingerprint,
-        actor,
+        Some(actor),
+        package.mappings.as_ref(),
     )
     .await;
     let result = match result {
@@ -243,51 +256,8 @@ pub async fn apply(
     })
 }
 
-pub async fn export(event_id: &str) -> Result<Vec<u8>, ServerFnError> {
-    let (manifest, manifest_json) =
-        crate::custom_event_manifest::export_for_event(event_id).await?;
-    export_manifest(manifest, manifest_json)
-}
-
-pub async fn export_working(event_id: &str) -> Result<Vec<u8>, ServerFnError> {
-    let (manifest, manifest_json) =
-        crate::custom_event_manifest::export_for_working_event(event_id).await?;
-    export_manifest(manifest, manifest_json)
-}
-
-fn export_manifest(
-    manifest: CustomEventManifest,
-    manifest_json: String,
-) -> Result<Vec<u8>, ServerFnError> {
-    let mut hashes: Vec<_> = expected_hashes(&manifest).into_iter().collect();
-    hashes.sort();
-    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    let options = FileOptions::default().compression_method(zip::CompressionMethod::Deflated);
-    writer
-        .start_file("manifest.json", options)
-        .map_err(|e| crate::security::internal_error("package_manifest_entry", e))?;
-    writer
-        .write_all(manifest_json.as_bytes())
-        .map_err(|e| crate::security::internal_error("package_manifest_write", e))?;
-    for hash in hashes {
-        let bytes = crate::assets::master_bytes_for_hash(&hash)?;
-        if hex::encode(Sha256::digest(&bytes)) != hash {
-            return Err(crate::security::public_error(
-                "Hash do asset armazenado não confere.",
-            ));
-        }
-        writer
-            .start_file(format!("assets/{hash}.webp"), options)
-            .map_err(|e| crate::security::internal_error("package_asset_entry", e))?;
-        writer
-            .write_all(&bytes)
-            .map_err(|e| crate::security::internal_error("package_asset_write", e))?;
-    }
-    let output = writer
-        .finish()
-        .map_err(|e| crate::security::internal_error("package_finish", e))?;
-    Ok(output.into_inner())
-}
+mod export;
+pub use export::{export, export_working};
 
 #[cfg(test)]
 #[path = "event_package_tests.rs"]

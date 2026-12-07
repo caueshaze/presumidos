@@ -43,6 +43,7 @@ pub async fn create(
         cover_url: None,
         cover_asset: None,
         external_url: None,
+        artists: Vec::new(),
         items: Vec::new(),
     };
     let initial_fingerprint = crate::custom_event_manifest::draft_fingerprint(&initial.slug);

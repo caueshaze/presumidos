@@ -6,6 +6,8 @@ import type { CustomQuestion } from "@/types";
 import { MotionCard } from "./ui/card";
 import { ErrorBanner } from "./ui/field";
 import { OptionMediaActions } from "./OptionMediaActions";
+import { OptionImage } from "./OptionImage";
+import { ArtistCredits } from "./ArtistCredits";
 
 export function SingleChoicePredictionCard({ question, poolId, index, preview = false }: { question: CustomQuestion; poolId: string; index: number; preview?: boolean }) {
   const submit = useSubmitCustomPrediction();
@@ -68,15 +70,8 @@ export function SingleChoicePredictionCard({ question, poolId, index, preview = 
                 <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-mint/15 text-xs font-bold text-mint-dark">
                   {optionIndex + 1}
                 </span>
-                {(option.imageAssetUrl ?? option.imageUrl) && <img src={option.imageAssetUrl ?? option.imageUrl ?? undefined} alt="" loading="lazy" className="aspect-square h-16 w-16 shrink-0 rounded-xl object-cover ring-1 ring-mint/20" onError={(event) => {
-                  if (option.imageAssetUrl && option.imageUrl && event.currentTarget.dataset.fallback !== "used") {
-                    event.currentTarget.dataset.fallback = "used";
-                    event.currentTarget.src = option.imageUrl;
-                  } else {
-                    event.currentTarget.style.display = "none";
-                  }
-                }} />}
-                <span className="flex-1 text-sm font-medium">{option.label}</span>
+                <OptionImage assetUrl={option.imageAssetUrl} imageUrl={option.imageUrl} />
+                <span className="flex-1 text-sm font-medium">{option.label}<ArtistCredits artists={option.artists} /></span>
                 <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center">
                   <AnimatePresence initial={false}>
                     {checked && <motion.span key="selected" initial={{ opacity: 0, scale: 0.35, rotate: -18 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} exit={{ opacity: 0, scale: 0.35, rotate: 18 }} transition={{ type: "spring", stiffness: 520, damping: 20 }} className="flex h-7 w-7 items-center justify-center rounded-lg bg-mint-dark text-accent-fg"><Check className="h-4 w-4" /></motion.span>}

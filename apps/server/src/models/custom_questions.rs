@@ -9,8 +9,18 @@ pub struct CustomQuestionOption {
     pub sort_order: i64,
     pub image_url: Option<String>,
     pub image_asset_url: Option<String>,
+    #[serde(default)]
+    pub artists: Vec<ArtistCredit>,
     pub links: Vec<OptionLink>,
     pub media_seen: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ArtistCredit {
+    pub artist_id: String,
+    pub name: String,
+    pub roles: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

@@ -13,7 +13,7 @@ pub(crate) async fn admin_event_manifest_export(
         Some(&event_id),
         None,
         json!({
-            "schemaVersion": manifest.schema_version,
+            "schemaVersion": crate::custom_event_manifest::canonical_schema_version(&manifest),
             "slug": manifest.slug,
             "manifestFingerprint": crate::custom_event_manifest::fingerprint(&manifest).unwrap_or_default(),
             "itemCount": manifest.items.len(),
@@ -63,7 +63,7 @@ pub(crate) async fn custom_event_manifest_export(
         Some(&event_id),
         None,
         json!({
-            "schemaVersion": manifest.schema_version,
+            "schemaVersion": crate::custom_event_manifest::canonical_schema_version(&manifest),
             "slug": manifest.slug,
             "manifestFingerprint": crate::custom_event_manifest::fingerprint(&manifest).unwrap_or_default(),
             "itemCount": manifest.items.len(),

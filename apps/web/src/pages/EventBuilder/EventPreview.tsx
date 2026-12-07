@@ -56,6 +56,7 @@ export function EventPreview({ items }: { items: Item[] }) {
                     incorrectPoints: 0,
                     options: item.options.map((option, sortOrder) => ({
                       ...option,
+                      imageUrl: option.imageUrl ?? (option.imageAssetUrl ? null : option.artistImageUrl),
                       sortOrder,
                     })),
                     minSelections: item.minSelections ?? 1,
@@ -85,6 +86,7 @@ export function EventPreview({ items }: { items: Item[] }) {
                       incorrectPoints: 0,
                       options: item.options.map((option, sortOrder) => ({
                         ...option,
+                        imageUrl: option.imageUrl ?? (option.imageAssetUrl ? null : option.artistImageUrl),
                         sortOrder,
                       })),
                     } satisfies CustomQuestion

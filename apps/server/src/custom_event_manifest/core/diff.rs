@@ -175,6 +175,12 @@ pub(crate) fn structural_diff(
                 .iter()
                 .find(|o| o.external_key == option.external_key)
             {
+                let old_artists = option_participants(old_option);
+                let new_artists = option_participants(option);
+                if old_artists != new_artists {
+                    let removed_roles = old_artists.iter().any(|old| new_artists.iter().find(|new| new.artist_id == old.artist_id).map_or(!old.roles.is_empty(), |new| old.roles.iter().any(|role| !new.roles.contains(role))));
+                    push(&mut v, "blocked", format!("{path}.Option '{}'.artists", option.external_key), if removed_roles { "vínculos alterados; papéis removidos" } else { "vínculos ou papéis alterados" });
+                }
                 if old_option.label != option.label {
                     push(
                         &mut v,

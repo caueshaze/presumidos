@@ -45,7 +45,7 @@ pub async fn read_variant(
 
 pub async fn can_read(asset_id: &str) -> Result<bool, ServerFnError> {
     let db = crate::db::pool();
-    let published: (i64,) = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM events e JOIN event_versions v ON v.event_id=e.id AND (v.state='published' OR (e.current_published_version_id IS NULL AND v.state='working')) WHERE e.status IN ('active','finished') AND (v.cover_asset_id=?1 OR EXISTS(SELECT 1 FROM custom_question_options o JOIN prediction_items pi ON pi.id=o.item_id WHERE o.image_asset_id=?1 AND pi.event_version_id=v.id)))")
+    let published: (i64,) = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM events e JOIN event_versions v ON v.event_id=e.id AND (v.state='published' OR (e.current_published_version_id IS NULL AND v.state='working')) WHERE e.status IN ('active','finished') AND (v.cover_asset_id=?1 OR EXISTS(SELECT 1 FROM custom_question_options o JOIN prediction_items pi ON pi.id=o.item_id WHERE pi.event_version_id=v.id AND (o.image_asset_id=?1 OR EXISTS(SELECT 1 FROM option_artists oa JOIN artists a ON a.id=oa.artist_id WHERE oa.option_id=o.id AND a.image_asset_id=?1)))))")
         .bind(asset_id).fetch_one(db).await.map_err(|e| crate::security::internal_error("asset_public_access", e))?;
     if published.0 != 0 {
         return Ok(true);
@@ -54,7 +54,7 @@ pub async fn can_read(asset_id: &str) -> Result<bool, ServerFnError> {
     let Some(user) = state.user else {
         return Ok(false);
     };
-    let allowed: (i64,) = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM events e JOIN event_versions v ON v.event_id=e.id AND v.state='working' WHERE (v.cover_asset_id=?1 OR EXISTS(SELECT 1 FROM custom_question_options o JOIN prediction_items pi ON pi.id=o.item_id WHERE o.image_asset_id=?1 AND pi.event_version_id=v.id)) AND (e.created_by=?2 OR EXISTS(SELECT 1 FROM users u WHERE u.id=?2 AND u.is_admin=1)))")
+    let allowed: (i64,) = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM users WHERE id=?2 AND is_admin=1 AND EXISTS(SELECT 1 FROM artists WHERE image_asset_id=?1)) OR EXISTS(SELECT 1 FROM events e JOIN event_versions v ON v.event_id=e.id AND v.state='working' WHERE (v.cover_asset_id=?1 OR EXISTS(SELECT 1 FROM custom_question_options o JOIN prediction_items pi ON pi.id=o.item_id WHERE pi.event_version_id=v.id AND (o.image_asset_id=?1 OR EXISTS(SELECT 1 FROM option_artists oa JOIN artists a ON a.id=oa.artist_id WHERE oa.option_id=o.id AND a.image_asset_id=?1)))) AND (e.created_by=?2 OR EXISTS(SELECT 1 FROM users u WHERE u.id=?2 AND u.is_admin=1)))")
         .bind(asset_id).bind(user.id).fetch_one(db).await.map_err(|e| crate::security::internal_error("asset_private_access", e))?;
     Ok(allowed.0 != 0)
 }
@@ -178,6 +178,9 @@ pub async fn ensure_manifest_assets_available(
     let mut hashes = Vec::new();
     if let Some(asset) = &manifest.cover_asset {
         hashes.push(asset.sha256.as_str());
+    }
+    for artist in &manifest.artists {
+        if let Some(asset) = &artist.image_asset { hashes.push(asset.sha256.as_str()); }
     }
     for item in &manifest.items {
         for option in &item.options {

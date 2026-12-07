@@ -48,9 +48,18 @@ pub(crate) async fn load_manifest_conn(
         let Some(external_key) = Some(external_key) else {
             return Err(crate::security::public_error("item custom sem externalKey"));
         };
-        let options_rows: Vec<(String,String,i64,Option<String>,Option<String>,Option<String>)> = sqlx::query_as("SELECT o.external_key,o.label,o.sort_order,o.image_url,a.sha256,a.media_type FROM custom_question_options o JOIN prediction_items pi ON pi.id=o.item_id LEFT JOIN assets a ON a.id=o.image_asset_id WHERE pi.event_version_id=COALESCE(?3,(SELECT COALESCE(current_published_version_id,(SELECT w.id FROM event_versions w WHERE w.event_id=events.id AND w.state='working' ORDER BY w.version_number DESC LIMIT 1)) FROM events WHERE id=?1)) AND pi.external_key=?2 ORDER BY o.sort_order,o.id").bind(event_id).bind(&external_key).bind(version_id).fetch_all(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_export_options", e))?;
+        let options_rows: Vec<(String,String,String,i64,Option<String>,Option<String>,Option<String>)> = sqlx::query_as("SELECT o.id,o.external_key,o.label,o.sort_order,o.image_url,a.sha256,a.media_type FROM custom_question_options o JOIN prediction_items pi ON pi.id=o.item_id LEFT JOIN assets a ON a.id=o.image_asset_id WHERE pi.event_version_id=COALESCE(?3,(SELECT COALESCE(current_published_version_id,(SELECT w.id FROM event_versions w WHERE w.event_id=events.id AND w.state='working' ORDER BY w.version_number DESC LIMIT 1)) FROM events WHERE id=?1)) AND pi.external_key=?2 ORDER BY o.sort_order,o.id").bind(event_id).bind(&external_key).bind(version_id).fetch_all(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_export_options", e))?;
         let mut options = Vec::new();
-        for (option_key, label, _sort, image_url, image_sha256, image_media_type) in options_rows {
+        for (option_id, option_key, label, _sort, image_url, image_sha256, image_media_type) in options_rows {
+            let artist_ids: Vec<String> = sqlx::query_scalar("SELECT artist_id FROM option_artists WHERE option_id=?1 ORDER BY sort_order")
+                .bind(&option_id).fetch_all(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_option_artists", e))?;
+            let mut participants = Vec::new();
+            for artist_id in &artist_ids {
+                let roles: Vec<String> = sqlx::query_scalar("SELECT role FROM option_artist_roles WHERE option_id=?1 AND artist_id=?2")
+                    .bind(&option_id).bind(artist_id).fetch_all(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_artist_roles", e))?;
+                participants.push(OptionArtist { artist_id: artist_id.clone(), roles });
+            }
+            let has_roles = participants.iter().any(|p| !p.roles.is_empty());
             let links: Vec<(String,String,String,i64)> = sqlx::query_as("SELECT l.kind,l.label,l.url,l.sort_order FROM option_links l JOIN custom_question_options o ON o.id=l.option_id JOIN prediction_items pi ON pi.id=o.item_id WHERE pi.event_version_id=COALESCE(?4,(SELECT COALESCE(current_published_version_id,(SELECT w.id FROM event_versions w WHERE w.event_id=events.id AND w.state='working' ORDER BY w.version_number DESC LIMIT 1)) FROM events WHERE id=?1)) AND pi.external_key=?2 AND o.external_key=?3 ORDER BY l.sort_order,l.id").bind(event_id).bind(&external_key).bind(&option_key).bind(version_id).fetch_all(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_export_links", e))?;
             options.push(CustomEventManifestOption {
                 external_key: option_key,
@@ -63,6 +72,8 @@ pub(crate) async fn load_manifest_conn(
                         sha256,
                         media_type,
                     }),
+                artist_ids: if has_roles { Vec::new() } else { artist_ids },
+                artists: has_roles.then_some(participants),
                 links: links
                     .into_iter()
                     .map(|(kind, label, url, _)| CustomEventManifestOptionLink { kind, label, url })
@@ -95,6 +106,12 @@ pub(crate) async fn load_manifest_conn(
             max_selections,
         });
     }
+    let artist_rows: Vec<(String,String,Option<String>,Option<String>,Option<String>,Option<String>)> = sqlx::query_as("SELECT DISTINCT a.id,a.name,a.external_reference,a.image_url,asset.sha256,asset.media_type FROM artists a JOIN option_artists oa ON oa.artist_id=a.id JOIN custom_question_options o ON o.id=oa.option_id JOIN prediction_items pi ON pi.id=o.item_id LEFT JOIN assets asset ON asset.id=a.image_asset_id WHERE pi.event_version_id=COALESCE(?2,(SELECT COALESCE(current_published_version_id,(SELECT w.id FROM event_versions w WHERE w.event_id=events.id AND w.state='working' ORDER BY w.version_number DESC LIMIT 1)) FROM events WHERE id=?1)) ORDER BY a.id")
+        .bind(event_id).bind(version_id).fetch_all(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_artists", e))?;
+    let artists = artist_rows.into_iter().map(|(id,name,external_reference,image_url,sha,media)| ManifestArtist {
+        id, name, external_reference, image_url,
+        image_asset: sha.zip(media).map(|(sha256,media_type)| AssetReference { kind: "asset".into(), sha256, media_type }),
+    }).collect();
     let m = CustomEventManifest {
         schema_version: CURRENT_SCHEMA_VERSION,
         name,
@@ -112,6 +129,7 @@ pub(crate) async fn load_manifest_conn(
                 media_type,
             }),
         external_url,
+        artists,
         items,
     };
     parse_and_validate(

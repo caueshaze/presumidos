@@ -138,6 +138,7 @@ async fn builder_package_export_includes_uploaded_assets_and_reports_external_ur
             option.image_asset.as_ref().unwrap().sha256
         ),
         "manifest.json".into(),
+        "import-mappings.json".into(),
     ];
     expected_entries.sort();
     assert_eq!(package_smoke_entry_names(&bytes), expected_entries);

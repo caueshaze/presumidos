@@ -24,7 +24,7 @@ async fn multiple_choice_predictions_are_sets_and_score_per_pool() {
         .await
         .unwrap();
     let event_id = event["id"].as_str().unwrap();
-    let item:serde_json::Value=client.post(format!("{base}/api/custom/events/{event_id}/items/multiple-choice")).header("X-CSRF-Token",&csrf).json(&json!({"title":"Artistas","lockAt":"2026-10-01T18:00:00Z","revealAt":"2026-10-01T19:00:00Z","minSelections":1,"maxSelections":3})).send().await.unwrap().json().await.unwrap();
+    let item:serde_json::Value=client.post(format!("{base}/api/custom/events/{event_id}/items/multiple-choice")).header("X-CSRF-Token",&csrf).json(&json!({"title":"Artistas","lockAt":"2099-10-01T18:00:00Z","revealAt":"2099-10-01T19:00:00Z","minSelections":1,"maxSelections":3})).send().await.unwrap().json().await.unwrap();
     let item_id = item["id"].as_str().unwrap();
     let mut options = Vec::new();
     for label in ["A", "B", "C", "D"] {

@@ -12,15 +12,6 @@ pub async fn apply_admin(
     apply_manifest(&m, expected, Some(actor)).await
 }
 
-#[cfg(feature = "server")]
-pub(crate) async fn apply_normalized(
-    m: &CustomEventManifest,
-    expected: &str,
-    actor: &str,
-) -> Result<ManifestApplyResult, ServerFnError> {
-    apply_manifest(m, expected, Some(actor)).await
-}
-
 /// Compatibility wrapper used by the legacy CLI. Importing is deliberately
 /// revision-only now; a separate publish operation is required.
 #[cfg(feature = "server")]
@@ -147,6 +138,45 @@ mod tests {
             "2026-10-01T00:00:00Z"
         )
         .is_err());
+    }
+
+    #[test]
+    fn shared_artist_references_are_validated_and_order_is_structural() {
+        let first = "11111111-1111-4111-8111-111111111111";
+        let second = "22222222-2222-4222-8222-222222222222";
+        let mut value: serde_json::Value = serde_json::from_str(sample()).unwrap();
+        value["schemaVersion"] = serde_json::json!(3);
+        value["artists"] = serde_json::json!([
+            {"id":first,"name":"A","externalReference":null,"imageUrl":null},
+            {"id":second,"name":"B","externalReference":null,"imageUrl":"https://example.test/b"}
+        ]);
+        value["items"][0]["options"][0]["artistIds"] = serde_json::json!([first, second]);
+        let parsed = parse_and_validate(&value.to_string()).unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&canonical_json(&parsed).unwrap()).unwrap()
+                ["schemaVersion"],
+            3
+        );
+        let mut changed = parsed.clone();
+        changed.artists[0].name = "Nome atual".into();
+        assert_eq!(
+            fingerprint(&parsed).unwrap(),
+            fingerprint(&changed).unwrap()
+        );
+        changed.items[0].options[0].artist_ids.reverse();
+        assert_ne!(
+            fingerprint(&parsed).unwrap(),
+            fingerprint(&changed).unwrap()
+        );
+        assert!(structural_diff(&parsed, &changed)
+            .iter()
+            .any(|entry| entry.path.contains("artists")));
+        value["items"][0]["options"][0]["artistIds"] = serde_json::json!([first, first]);
+        assert!(parse_and_validate(&value.to_string()).is_err());
+        value["items"][0]["options"][0]["artistIds"] = serde_json::json!([first]);
+        assert!(parse_and_validate(&value.to_string()).is_err()); // unused second artist
+        value["schemaVersion"] = serde_json::json!(2);
+        assert!(parse_and_validate(&value.to_string()).is_err());
     }
 
     #[test]

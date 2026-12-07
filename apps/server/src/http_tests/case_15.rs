@@ -24,9 +24,9 @@ async fn numeric_predictions_are_exact_per_pool_and_recalculate_without_duplicat
         .await
         .unwrap();
     let event_id = event["id"].as_str().unwrap();
-    let invalid=client.post(format!("{base}/api/custom/events/{event_id}/items/numeric")).header("X-CSRF-Token",&csrf).json(&json!({"title":"Inválida","lockAt":"2026-10-01T18:00:00Z","revealAt":"2026-10-01T19:00:00Z","decimalPlaces":7})).send().await.unwrap();
+    let invalid=client.post(format!("{base}/api/custom/events/{event_id}/items/numeric")).header("X-CSRF-Token",&csrf).json(&json!({"title":"Inválida","lockAt":"2099-10-01T18:00:00Z","revealAt":"2099-10-01T19:00:00Z","decimalPlaces":7})).send().await.unwrap();
     assert_eq!(invalid.status(), reqwest::StatusCode::BAD_REQUEST);
-    let item:serde_json::Value=client.post(format!("{base}/api/custom/events/{event_id}/items/numeric")).header("X-CSRF-Token",&csrf).json(&json!({"title":"Quantos prêmios?","lockAt":"2026-10-01T18:00:00Z","revealAt":"2026-10-01T19:00:00Z","decimalPlaces":2,"unitLabel":"prêmios","minValue":"0","maxValue":"20"})).send().await.unwrap().json().await.unwrap();
+    let item:serde_json::Value=client.post(format!("{base}/api/custom/events/{event_id}/items/numeric")).header("X-CSRF-Token",&csrf).json(&json!({"title":"Quantos prêmios?","lockAt":"2099-10-01T18:00:00Z","revealAt":"2099-10-01T19:00:00Z","decimalPlaces":2,"unitLabel":"prêmios","minValue":"0","maxValue":"20"})).send().await.unwrap().json().await.unwrap();
     let item_id = item["id"].as_str().unwrap();
     let option = client
         .post(format!(

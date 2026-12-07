@@ -130,6 +130,7 @@ mod tests {
 
     #[test]
     fn server_errors_hide_internal_messages() {
+        crate::http_tests::seed_http_test_env();
         let response = ApiError::from(crate::security::internal_error(
             "test",
             std::io::Error::other("secret"),

@@ -1,6 +1,5 @@
 use super::*;
 use std::collections::HashSet;
-
 pub fn validate_optional_http_url(
     value: Option<String>,
     field: &str,
@@ -79,6 +78,7 @@ fn normalize(mut m: CustomEventManifest) -> CustomEventManifest {
     m.ends_at = optional(m.ends_at);
     m.cover_url = optional(m.cover_url);
     m.external_url = optional(m.external_url);
+    super::artists::normalize_artists(&mut m.artists);
     if let Some(asset) = &mut m.cover_asset {
         asset.kind = asset.kind.trim().to_string();
         asset.sha256 = asset.sha256.trim().to_lowercase();
@@ -120,13 +120,14 @@ pub fn parse_and_validate(bytes: &str) -> Result<CustomEventManifest, String> {
             MAX_MANIFEST_BYTES
         ));
     }
-    let mut m: CustomEventManifest =
-        serde_json::from_str(bytes).map_err(|e| format!("JSON inválido: {e}"))?;
+    let raw: serde_json::Value = serde_json::from_str(bytes).map_err(|e| format!("JSON inválido: {e}"))?;
+    super::artists::validate_representation(&raw)?;
+    let mut m: CustomEventManifest = serde_json::from_value(raw).map_err(|e| format!("JSON inválido: {e}"))?;
     m = normalize(m);
     if m.schema_version > CURRENT_SCHEMA_VERSION {
         return Err("Este manifesto usa uma versão ainda não suportada.".into());
     }
-    if !matches!(m.schema_version, 1 | CURRENT_SCHEMA_VERSION) {
+    if !matches!(m.schema_version, 1 | 2 | 3 | CURRENT_SCHEMA_VERSION) {
         return Err("Versão de manifesto inválida.".into());
     }
     if m.schema_version == 1
@@ -139,6 +140,8 @@ pub fn parse_and_validate(bytes: &str) -> Result<CustomEventManifest, String> {
     {
         return Err("Asset refs exigem schemaVersion 2.".into());
     }
+    super::artists::validate_artists(&mut m)?;
+    super::artists::normalize_option_artists(&mut m);
     if m.kind != "custom" || m.name.is_empty() || m.slug.is_empty() || m.items.is_empty() {
         return Err("manifesto custom inválido".into());
     }
@@ -282,8 +285,7 @@ pub fn parse_and_validate(bytes: &str) -> Result<CustomEventManifest, String> {
     validate_event_window(&m.starts_at, &m.ends_at)?;
     Ok(m)
 }
-
-fn validate_asset_reference(asset: &AssetReference, field: &str) -> Result<(), String> {
+pub(super) fn validate_asset_reference(asset: &AssetReference, field: &str) -> Result<(), String> {
     if asset.kind != "asset"
         || asset.media_type != "image/webp"
         || asset.sha256.len() != 64

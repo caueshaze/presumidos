@@ -17,6 +17,15 @@ async fn vma_manifest_imports_as_generic_custom_event_without_matches() {
     ))
     .expect("manifesto VMA válido");
     manifest.slug = slug.clone();
+    // Preserve the event structure while keeping this smoke independent of
+    // the real ceremony date and its eligibility window.
+    manifest.starts_at = Some("2099-09-27T19:30:00-04:00".into());
+    manifest.ends_at = Some("2099-09-27T21:30:00-04:00".into());
+    for item in &mut manifest.items {
+        item.lock_at = "2099-09-27T19:30:00-04:00".into();
+        item.reveal_at = item.lock_at.clone();
+    }
+    let second_manifest = manifest.clone();
     let summary = crate::custom_event_manifest::import(manifest, true)
         .await
         .expect("importação VMA idempotente");
@@ -40,11 +49,6 @@ async fn vma_manifest_imports_as_generic_custom_event_without_matches() {
     crate::custom_event_manifest::publish_working_revision(&event_id, Some(&version_id), &actor)
         .await
         .unwrap();
-    let mut second_manifest = crate::custom_event_manifest::parse_and_validate(include_str!(
-        "../../resources/events/vma-2026.json"
-    ))
-    .unwrap();
-    second_manifest.slug = slug.clone();
     assert_eq!(
         crate::custom_event_manifest::import(second_manifest, true)
             .await

@@ -1,5 +1,39 @@
 use super::*;
 use crate::error::ServerFnError;
+use sqlx::SqliteConnection;
+
+pub(crate) async fn artist_plan(
+    conn: &mut SqliteConnection,
+    m: &CustomEventManifest,
+) -> Result<(Vec<ManifestDiffEntry>, Vec<ManifestDiffEntry>), ServerFnError> {
+    let mut additions = Vec::new();
+    let mut conflicts = Vec::new();
+    for artist in &m.artists {
+        let row: Option<(String,Option<String>,Option<String>,Option<String>)> = sqlx::query_as("SELECT a.name,a.external_reference,a.image_url,s.sha256 FROM artists a LEFT JOIN assets s ON s.id=a.image_asset_id WHERE a.id=?1")
+            .bind(&artist.id).fetch_optional(&mut *conn).await.map_err(|e| crate::security::internal_error("manifest_artist_plan", e))?;
+        match row {
+            None => additions.push(ManifestDiffEntry {
+                category: "safe".into(),
+                path: format!("Artista '{}'", artist.name),
+                change: "será criado".into(),
+            }),
+            Some((name, external, url, sha))
+                if name != artist.name
+                    || external != artist.external_reference
+                    || url != artist.image_url
+                    || sha.as_deref() != artist.image_asset.as_ref().map(|a| a.sha256.as_str()) =>
+            {
+                conflicts.push(ManifestDiffEntry {
+                    category: "blocked".into(),
+                    path: format!("Artista '{}' ({})", artist.name, artist.id),
+                    change: "cadastro global divergente".into(),
+                })
+            }
+            _ => {}
+        }
+    }
+    Ok((additions, conflicts))
+}
 #[cfg(feature = "server")]
 
 pub async fn export_for_event(
@@ -47,6 +81,12 @@ pub(crate) async fn resolve_plan_inner(
     m: &CustomEventManifest,
 ) -> Result<ResolvedPlan, ServerFnError> {
     let db = crate::db::pool();
+    let mut conn = db
+        .acquire()
+        .await
+        .map_err(|e| crate::security::internal_error("manifest_artist_connection", e))?;
+    let (artist_additions, artist_conflicts) = artist_plan(&mut conn, m).await?;
+    drop(conn);
     let row: Option<(String, String, String)> =
         sqlx::query_as("SELECT id,kind,status FROM events WHERE slug=?1")
             .bind(&m.slug)
@@ -54,21 +94,26 @@ pub(crate) async fn resolve_plan_inner(
             .await
             .map_err(|e| crate::security::internal_error("manifest_plan_lookup", e))?;
     let (item_count, option_count, link_count) = counts(m);
+    let schema_version = canonical_schema_version(m);
     let mf = fingerprint(m).map_err(crate::security::public_error)?;
     let Some((id, kind, _status)) = row else {
         return Ok(ResolvedPlan {
             preview: ManifestPreview {
-                action: ImportAction::Create,
+                action: if artist_conflicts.is_empty() {
+                    ImportAction::Create
+                } else {
+                    ImportAction::Conflict
+                },
                 name: m.name.clone(),
                 slug: m.slug.clone(),
-                schema_version: m.schema_version,
+                schema_version,
                 item_count,
                 option_count,
                 link_count,
                 manifest_fingerprint: mf,
                 base_fingerprint: absent_fingerprint(&m.slug),
-                safe_changes: Vec::new(),
-                blocked_changes: Vec::new(),
+                safe_changes: artist_additions,
+                blocked_changes: artist_conflicts,
             },
         });
     };
@@ -78,7 +123,7 @@ pub(crate) async fn resolve_plan_inner(
                 action: ImportAction::Conflict,
                 name: m.name.clone(),
                 slug: m.slug.clone(),
-                schema_version: m.schema_version,
+                schema_version,
                 item_count,
                 option_count,
                 link_count,
@@ -96,22 +141,24 @@ pub(crate) async fn resolve_plan_inner(
     let current = load_manifest(db, &id).await?;
     let base = fingerprint(&current).map_err(crate::security::public_error)?;
     let mut changes = safe_diff(&current, m);
+    changes.extend(artist_additions);
     let structural = structural_diff(&current, m);
-    let blocked: Vec<_> = structural
+    let mut blocked: Vec<_> = structural
         .iter()
         .filter(|entry| entry.path == "Event.slug")
         .cloned()
         .collect();
+    blocked.extend(artist_conflicts);
     for mut entry in structural {
         if entry.path != "Event.slug" {
             entry.category = "revision".into();
             changes.push(entry);
         }
     }
-    let action = if current == *m {
-        ImportAction::NoChange
-    } else if !blocked.is_empty() {
+    let action = if !blocked.is_empty() {
         ImportAction::Conflict
+    } else if current == *m {
+        ImportAction::NoChange
     } else {
         ImportAction::SafeUpdate
     };
@@ -120,7 +167,7 @@ pub(crate) async fn resolve_plan_inner(
             action,
             name: m.name.clone(),
             slug: m.slug.clone(),
-            schema_version: m.schema_version,
+            schema_version,
             item_count,
             option_count,
             link_count,

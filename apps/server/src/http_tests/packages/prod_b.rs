@@ -49,7 +49,7 @@ pub(super) async fn run(
         result.result.action,
         crate::custom_event_manifest::ImportAction::SafeUpdate
     );
-    let after = crate::custom_event_manifest::export_for_event(&event.0)
+    let after = crate::custom_event_manifest::export_for_working_event(&event.0)
         .await
         .expect("manifest depois B")
         .0;
@@ -59,6 +59,8 @@ pub(super) async fn run(
     );
     assert_eq!(after.name, "Evento de promoção atualizado");
     assert_eq!(after.description.as_deref(), Some("Descrição editorial B"));
+    let published = crate::custom_event_manifest::export_for_event(&event.0).await.unwrap().0;
+    assert_eq!(published.name, "Evento de promoção");
     let asset_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM assets")
         .fetch_one(crate::db::pool())
         .await

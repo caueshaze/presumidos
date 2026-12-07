@@ -100,3 +100,6 @@ mod case_44;
 
 #[path = "http_tests/packages.rs"]
 mod packages;
+
+#[path = "http_tests/bulk_import.rs"]
+mod bulk_import;

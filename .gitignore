@@ -70,3 +70,14 @@ Doc/
 # Se usar VS Code ou JetBrains e quiser ignorar as configs locais:
 # .vscode/
 # .idea/
+
+# ==========================================
+# Artefatos locais de revisão do Grammy 2027
+# ==========================================
+/grammy2027-revisao-imagens.html
+/scripts/__pycache__/
+/scripts/build_grammy_image_review.py
+/scripts/enrich_grammy_images.py
+/scripts/enrich_grammy_itunes.py
+/scripts/enrich_grammy_musicbrainz.py
+/scripts/test-importer-isolated.sh

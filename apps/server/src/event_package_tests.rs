@@ -61,10 +61,38 @@ fn parses_v2_package_and_rejects_missing_or_extra_assets() {
 fn canonicalizes_legacy_v1_manifest_inside_a_package() {
     let manifest = br#"{"schemaVersion":1,"name":"Evento","slug":"evento","kind":"custom","items":[{"externalKey":"categoria","kind":"single_choice","title":"Categoria","lockAt":"2026-09-27T19:30:00Z","revealAt":"2026-09-27T19:30:00Z","options":[{"externalKey":"a","label":"A"},{"externalKey":"b","label":"B"}]}]}"#;
     let parsed = parse(&package_with(&[("manifest.json", manifest)])).unwrap();
+    assert!(
+        parsed.mappings.is_none(),
+        "pacotes antigos não exigem mapeamentos"
+    );
     assert_eq!(
         parsed.manifest.schema_version,
         crate::custom_event_manifest::CURRENT_SCHEMA_VERSION
     );
+}
+
+#[test]
+fn rejects_invalid_and_duplicate_mapping_files() {
+    let manifest = br#"{"schemaVersion":1,"name":"Evento","slug":"evento","kind":"custom","items":[{"externalKey":"categoria","kind":"single_choice","title":"Categoria","lockAt":"2099-01-01T00:00:00Z","revealAt":"2099-01-02T00:00:00Z","options":[{"externalKey":"a","label":"A"},{"externalKey":"b","label":"B"}]}]}"#;
+    let valid = br#"{"format":"presumidos.import-mappings","schemaVersion":1,"events":["event"],"artists":[],"categories":[{"externalKey":"cat","itemKey":"categoria"}],"options":[{"categoryKey":"cat","externalKey":"a","optionKey":"a"}]}"#;
+    let good = parse(&package_with(&[
+        ("manifest.json", manifest),
+        ("import-mappings.json", valid),
+    ]))
+    .unwrap();
+    assert_eq!(good.mappings.unwrap().categories[0].item_key, "categoria");
+    let bad = br#"{"format":"presumidos.import-mappings","schemaVersion":1,"events":[],"artists":[],"categories":[{"externalKey":"cat","itemKey":"outra"}],"options":[]}"#;
+    assert!(parse(&package_with(&[
+        ("manifest.json", manifest),
+        ("import-mappings.json", bad)
+    ]))
+    .is_err());
+    assert!(parse(&package_with(&[
+        ("manifest.json", manifest),
+        ("import-mappings.json", valid),
+        ("import-mappings.json", valid)
+    ]))
+    .is_err());
 }
 
 #[test]

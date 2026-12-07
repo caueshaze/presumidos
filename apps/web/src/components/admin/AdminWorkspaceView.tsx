@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ErrorBanner } from "@/components/ui/field";
 import { AdminEventsPanel } from "@/components/admin/AdminEventsPanel";
+import { AdminArtistsPanel } from "@/components/admin/AdminArtistsPanel";
 import { AdminMatchesPanel } from "@/components/admin/AdminMatchesPanel";
 import { AdminPredictionsPanel } from "@/components/admin/AdminPredictionsPanel";
 import { AdminAuditPanel } from "@/components/admin/AdminAuditPanel";
@@ -104,6 +105,7 @@ export function AdminWorkspaceView({ workspace }: { workspace: Record<string, an
         </div>
       )}
 
+      {tab === "events" && <AdminArtistsPanel />}
       {tab === "events" && (
         <AdminEventsPanel
           events={adminEvents.data}

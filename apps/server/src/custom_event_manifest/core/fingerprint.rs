@@ -5,15 +5,52 @@ pub fn canonical_json(m: &CustomEventManifest) -> Result<String, String> {
     let mut normalized = parse_and_validate(
         &serde_json::to_string(m).map_err(|e| format!("falha ao canonicalizar: {e}"))?,
     )?;
-    normalized.schema_version = CURRENT_SCHEMA_VERSION;
+    normalized.schema_version = canonical_schema_version(&normalized);
     let mut json = serde_json::to_string_pretty(&normalized)
         .map_err(|e| format!("falha ao serializar manifesto: {e}"))?;
     json.push('\n');
     Ok(json)
 }
 
+pub fn canonical_schema_version(normalized: &CustomEventManifest) -> u32 {
+    if normalized.artists.is_empty()
+        && normalized
+            .items
+            .iter()
+            .flat_map(|item| &item.options)
+            .all(|option| option.artist_ids.is_empty())
+    {
+        2
+    } else {
+        if normalized
+            .items
+            .iter()
+            .flat_map(|item| &item.options)
+            .flat_map(option_participants)
+            .any(|p| !p.roles.is_empty())
+        {
+            4
+        } else {
+            3
+        }
+    }
+}
+
 pub fn fingerprint(m: &CustomEventManifest) -> Result<String, String> {
-    Ok(hex::encode(Sha256::digest(canonical_json(m)?.as_bytes())))
+    // The shared catalogue is mutable outside an event revision. Only the
+    // ordered artist identities belong to the event's structural fingerprint.
+    let canonical = canonical_json(m)?;
+    let mut value: serde_json::Value =
+        serde_json::from_str(&canonical).map_err(|e| e.to_string())?;
+    if let Some(object) = value.as_object_mut() {
+        object.remove("artists");
+    }
+    if m.artists.is_empty() {
+        return Ok(hex::encode(Sha256::digest(canonical.as_bytes())));
+    }
+    let mut json = serde_json::to_string_pretty(&value).map_err(|e| e.to_string())?;
+    json.push('\n');
+    Ok(hex::encode(Sha256::digest(json.as_bytes())))
 }
 
 pub(crate) fn counts(m: &CustomEventManifest) -> (usize, usize, usize) {

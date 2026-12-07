@@ -31,7 +31,7 @@ export function EventBuilderPage() {
   const mediaEditable = editable || isAdmin || draft.event.createdBy === user?.id;
   const hasInternalAssets = Boolean(
     draft.event.coverAssetId ||
-      draft.items.some((item) => item.options.some((option) => option.imageAssetUrl)),
+      draft.items.some((item) => item.options.some((option) => option.imageAssetUrl || option.artistImageUrl?.startsWith("/media/assets/"))),
   );
   return (
     <PageShell>

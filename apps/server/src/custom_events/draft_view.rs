@@ -83,6 +83,11 @@ pub async fn draft(token: String, id: String) -> Result<BuilderDraft, ServerFnEr
         let option_rows = sqlx::query_as::<_, (String, String, i64, Option<String>, Option<String>)>("SELECT o.id,o.label,o.sort_order,o.image_url,a.id FROM custom_question_options o LEFT JOIN assets a ON a.id=o.image_asset_id WHERE o.item_id=?1 ORDER BY o.sort_order,o.id").bind(&id).fetch_all(crate::db::pool()).await.map_err(|e|crate::security::internal_error("event_draft_options",e))?;
         let mut options = Vec::with_capacity(option_rows.len());
         for (option_id, label, sort_order, image_url, image_asset_id) in option_rows {
+            let credits = crate::custom_events::artist_credits(crate::db::pool(), &option_id).await?;
+            let artists: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as("SELECT a.id,a.image_url,a.image_asset_id FROM option_artists oa JOIN artists a ON a.id=oa.artist_id WHERE oa.option_id=?1 ORDER BY oa.sort_order")
+                .bind(&option_id).fetch_all(crate::db::pool()).await.map_err(|e| crate::security::internal_error("event_draft_artists", e))?;
+            let artist_image_url = artists.iter().find_map(|(_, url, asset)| asset.as_ref().map(|id| format!("/media/assets/{id}/card")).or_else(|| url.clone()));
+            let artist_ids = artists.into_iter().map(|(id, _, _)| id).collect();
             let links = sqlx::query_as::<_, (String, String, String, i64)>(
                 "SELECT kind,label,url,sort_order FROM option_links WHERE option_id=?1 ORDER BY sort_order,id",
             )
@@ -99,6 +104,9 @@ pub async fn draft(token: String, id: String) -> Result<BuilderDraft, ServerFnEr
                 sort_order,
                 image_url,
                 image_asset_url: image_asset_id.map(|id| format!("/media/assets/{id}/card")),
+                artist_ids,
+                artists: credits,
+                artist_image_url,
                 links,
             });
         }

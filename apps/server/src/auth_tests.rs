@@ -84,6 +84,7 @@ pub(super) async fn test_db() -> SqlitePool {
 }
 
 pub(super) fn seed_security_env() {
+    std::env::set_var("PRESUMIDOS_TEST_CONFIG_READY", "1");
     // DB de teste sempre num arquivo unico em temp_dir: independente do diretorio
     // de onde `cargo test` roda e sem deixar `.db` obsoleto dentro do repo.
     let db_path = std::env::temp_dir().join(format!("presumidos-test-{}.db", uuid::Uuid::new_v4()));

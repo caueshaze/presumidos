@@ -1,3 +1,5 @@
+import type { ArtistCredit } from "@/components/ArtistCredits";
+
 export interface EventSummary {
   id: string;
   name: string;
@@ -74,6 +76,7 @@ export interface CustomQuestionOption {
   sortOrder: number;
   imageUrl?: string | null;
   imageAssetUrl?: string | null;
+  artists?: ArtistCredit[];
   links?: OptionLink[];
   mediaSeen?: boolean;
 }

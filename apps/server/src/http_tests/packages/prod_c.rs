@@ -24,7 +24,8 @@ pub(super) async fn run(
     let stale_preview = crate::event_package::preview(&package_b)
         .await
         .expect("preview stale");
-    sqlx::query("UPDATE events SET description='alteração concorrente' WHERE id=?1")
+    let previous: (Option<String>,) = sqlx::query_as("SELECT description FROM event_versions WHERE event_id=?1 AND is_current_published=1").bind(&event.0).fetch_one(crate::db::pool()).await.unwrap();
+    sqlx::query("UPDATE event_versions SET description='alteração concorrente' WHERE event_id=?1 AND is_current_published=1")
         .bind(&event.0)
         .execute(crate::db::pool())
         .await
@@ -36,28 +37,26 @@ pub(super) async fn run(
     )
     .await
     .is_err());
+    sqlx::query("UPDATE event_versions SET description=?2 WHERE event_id=?1 AND is_current_published=1").bind(&event.0).bind(previous.0).execute(crate::db::pool()).await.unwrap();
     let package = package_smoke_package(&root, "package-c.zip");
     let preview = crate::event_package::preview(&package)
         .await
-        .expect("preview Conflict");
+        .expect("preview structural revision");
     assert_eq!(
         preview.manifest.action,
-        crate::custom_event_manifest::ImportAction::Conflict
+        crate::custom_event_manifest::ImportAction::SafeUpdate
     );
     assert!(preview
         .manifest
-        .blocked_changes
+        .safe_changes
         .iter()
         .any(|change| change.path.contains("title")));
     let before = crate::custom_event_manifest::export_for_event(&event.0)
         .await
         .expect("manifest antes C")
         .0;
-    assert!(
-        crate::event_package::apply(&package, &preview.manifest.base_fingerprint, &actor.0)
-            .await
-            .is_err()
-    );
+    crate::event_package::apply(&package, &preview.manifest.base_fingerprint, &actor.0)
+        .await.expect("structural change in working revision");
     let after = crate::custom_event_manifest::export_for_event(&event.0)
         .await
         .expect("manifest depois C")

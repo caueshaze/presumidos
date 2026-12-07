@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { EventBuilderItemsProps, Item } from "./types";
 import { OptionMediaEditor } from "./OptionMediaEditor";
+import { OptionArtistsEditor } from "./OptionArtistsEditor";
 
 type ChoiceOptionsState = Pick<
   EventBuilderItemsProps,
@@ -110,6 +111,7 @@ export function EventBuilderChoiceOptions({ item, state }: { item: Item; state: 
                           }}
                         />
                         </div>
+                        {editable && <OptionArtistsEditor eventId={draft.event.id} item={item} option={o} load={load} />}
                       </div>
                       {(editable || mediaEditable) && editingOptionId !== o.id && (
                         <span className="flex gap-1">

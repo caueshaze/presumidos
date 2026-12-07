@@ -75,6 +75,11 @@ pub async fn list_custom_questions(
                 .bind(&item_id).fetch_all(db).await.map_err(|e| crate::security::internal_error("list_custom_options", e))?;
             let mut options = Vec::with_capacity(option_rows.len());
             for (id, label, sort_order, image_url, image_asset_id) in option_rows {
+                let artists = crate::custom_events::artist_credits(db, &id).await?;
+                let (image_url, image_asset_id) = if image_url.is_none() && image_asset_id.is_none() {
+                    sqlx::query_as::<_, (Option<String>, Option<String>)>("SELECT a.image_url,a.image_asset_id FROM option_artists oa JOIN artists a ON a.id=oa.artist_id WHERE oa.option_id=?1 AND (a.image_url IS NOT NULL OR a.image_asset_id IS NOT NULL) ORDER BY oa.sort_order LIMIT 1")
+                        .bind(&id).fetch_optional(db).await.map_err(|e| crate::security::internal_error("list_option_artist_image", e))?.unwrap_or((None,None))
+                } else { (image_url, image_asset_id) };
                 let links = crate::pools::effective_links(db, &pool_id, &id).await?;
                 let media_seen: (i64,) = sqlx::query_as("SELECT EXISTS(SELECT 1 FROM option_media_progress WHERE user_id=?1 AND option_id=?2)").bind(&session.user_id).bind(&id).fetch_one(db).await.map_err(|e| crate::security::internal_error("list_option_seen", e))?;
                 options.push(CustomQuestionOption {
@@ -84,6 +89,7 @@ pub async fn list_custom_questions(
                     image_url,
                     image_asset_url: image_asset_id
                         .map(|asset_id| format!("/media/assets/{asset_id}/card")),
+                    artists,
                     links,
                     media_seen: media_seen.0 != 0,
                 });

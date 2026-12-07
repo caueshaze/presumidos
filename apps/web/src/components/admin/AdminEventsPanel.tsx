@@ -1,4 +1,5 @@
 import { formatKickoff } from "@/lib/utils";
+import { AdminBulkImportPanel } from "@/components/admin/AdminBulkImportPanel";
 import { AdminManifestPanel } from "@/components/AdminManifestPanel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -43,6 +44,7 @@ export function AdminEventsPanel({
   return (
 
         <div className="mt-6 space-y-4">
+          <AdminBulkImportPanel events={events} onApplied={onApplied} onOpen={onOpen} />
           <AdminManifestPanel onApplied={() => void onApplied()} />
           <Card>
             <h2 className="text-xl">Edições do Presumidos</h2>

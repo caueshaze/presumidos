@@ -34,6 +34,26 @@ pub(crate) async fn insert_option(
     sqlx::query("INSERT INTO custom_question_options(id,item_id,external_key,label,sort_order,image_url,image_asset_id) VALUES(?1,?2,?3,?4,?5,?6,?7)")
         .bind(&id).bind(item_id).bind(&option.external_key).bind(&option.label).bind(sort as i64).bind(&option.image_url).bind(&image_asset_id)
         .execute(&mut **tx).await.map_err(|e| crate::security::internal_error("manifest_option",e))?;
+    for (sort, participant) in option_participants(option).iter().enumerate() {
+        sqlx::query("INSERT INTO option_artists(option_id,artist_id,sort_order) VALUES(?1,?2,?3)")
+            .bind(&id)
+            .bind(&participant.artist_id)
+            .bind(sort as i64)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| crate::security::internal_error("manifest_option_artist", e))?;
+        for role in &participant.roles {
+            sqlx::query(
+                "INSERT INTO option_artist_roles(option_id,artist_id,role) VALUES(?1,?2,?3)",
+            )
+            .bind(&id)
+            .bind(&participant.artist_id)
+            .bind(role)
+            .execute(&mut **tx)
+            .await
+            .map_err(|e| crate::security::internal_error("manifest_option_artist_role", e))?;
+        }
+    }
     for (sort, link) in option.links.iter().enumerate() {
         sqlx::query("INSERT INTO option_links(id,option_id,kind,label,url,sort_order) VALUES(?1,?2,?3,?4,?5,?6)").bind(uuid::Uuid::new_v4().to_string()).bind(&id).bind(&link.kind).bind(&link.label).bind(&link.url).bind(sort as i64).execute(&mut **tx).await.map_err(|e| crate::security::internal_error("manifest_link",e))?;
     }
@@ -95,6 +115,15 @@ pub(crate) async fn apply_manifest(
     expected: &str,
     actor: Option<&str>,
 ) -> Result<ManifestApplyResult, ServerFnError> {
+    apply_manifest_with_mappings(m, expected, actor, None).await
+}
+
+pub(crate) async fn apply_manifest_with_mappings(
+    m: &CustomEventManifest,
+    expected: &str,
+    actor: Option<&str>,
+    mappings: Option<&crate::event_package_mappings::PackageMappings>,
+) -> Result<ManifestApplyResult, ServerFnError> {
     crate::assets::ensure_manifest_assets(m).await?;
     let db = crate::db::pool();
     let mut tx = db
@@ -140,6 +169,42 @@ pub(crate) async fn apply_manifest(
         return Err(crate::security::public_error(
             "O evento mudou desde o preview. Valide o manifesto novamente.",
         ));
+    }
+    if let Some(mappings) = mappings {
+        let conflicts = crate::event_package_mappings::conflicts(
+            &mut tx,
+            mappings,
+            row.as_ref().map(|r| r.0.as_str()),
+        )
+        .await?;
+        if !conflicts.is_empty() {
+            return Err(crate::security::public_error(format!(
+                "Conflito de mapeamento: {}",
+                conflicts.join(" ")
+            )));
+        }
+    }
+    let (_, conflicts) = artist_plan(&mut tx, m).await?;
+    if !conflicts.is_empty() {
+        return Err(crate::security::public_error(
+            "Cadastro global de artista divergente. Resolva o conflito e valide novamente.",
+        ));
+    }
+    for artist in &m.artists {
+        let asset_id: Option<String> = if let Some(asset) = &artist.image_asset {
+            Some(
+                sqlx::query_scalar("SELECT id FROM assets WHERE sha256=?1")
+                    .bind(&asset.sha256)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .map_err(|e| crate::security::internal_error("manifest_artist_asset", e))?,
+            )
+        } else {
+            None
+        };
+        sqlx::query("INSERT INTO artists(id,name,external_reference,image_url,image_asset_id) VALUES(?1,?2,?3,?4,?5) ON CONFLICT(id) DO NOTHING")
+            .bind(&artist.id).bind(&artist.name).bind(&artist.external_reference).bind(&artist.image_url).bind(asset_id)
+            .execute(&mut *tx).await.map_err(|e| crate::security::internal_error("manifest_artist_insert", e))?;
     }
     let action = if current.as_ref().is_some_and(|old| old == m) {
         ImportAction::NoChange
@@ -201,6 +266,9 @@ pub(crate) async fn apply_manifest(
         insert_items(&mut tx, &id, &version_id, m).await?;
         (Some(id), Some(version_id), "working".to_string())
     };
+    if let (Some(mappings), Some(id)) = (mappings, event_id.as_deref()) {
+        crate::event_package_mappings::insert(&mut tx, mappings, id).await?;
+    }
     let (i, o, l) = counts(m);
     sqlx::query("INSERT INTO audit_logs(id,actor_user_id,action,target_type,target_id,ip_address,details_json) VALUES(?1,?2,?3,?4,?5,?6,?7)")
         .bind(uuid::Uuid::new_v4().to_string())
@@ -209,7 +277,7 @@ pub(crate) async fn apply_manifest(
         .bind("event")
         .bind(event_id.as_deref())
         .bind(Option::<&str>::None)
-        .bind(serde_json::json!({"schemaVersion":m.schema_version,"action":format!("{:?}",action),"manifestFingerprint":fingerprint(m).unwrap_or_default(),"versionId":version_id,"state":state,"itemCount":i,"optionCount":o,"linkCount":l}).to_string())
+        .bind(serde_json::json!({"schemaVersion":canonical_schema_version(m),"action":format!("{:?}",action),"manifestFingerprint":fingerprint(m).unwrap_or_default(),"versionId":version_id,"state":state,"itemCount":i,"optionCount":o,"linkCount":l}).to_string())
         .execute(&mut *tx)
         .await
         .map_err(|e| crate::security::internal_error("manifest_apply_audit", e))?;

@@ -51,6 +51,9 @@ fn external_images(manifest: &CustomEventManifest) -> Vec<ExternalImageReference
                 })
             })
         }))
+        .chain(manifest.artists.iter().filter_map(|artist| artist.image_url.as_ref().map(|url| ExternalImageReference {
+            question: "Artista".into(), option_label: Some(artist.name.clone()), url: url.clone(),
+        })))
         .collect()
 }
 
@@ -59,6 +62,7 @@ fn asset_hashes(manifest: &CustomEventManifest) -> HashSet<&str> {
         .cover_asset
         .iter()
         .map(|asset| asset.sha256.as_str())
+        .chain(manifest.artists.iter().flat_map(|artist| artist.image_asset.iter().map(|asset| asset.sha256.as_str())))
         .chain(
             manifest
                 .items

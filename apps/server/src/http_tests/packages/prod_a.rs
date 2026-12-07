@@ -42,16 +42,15 @@ pub(super) async fn run(
         crate::custom_event_manifest::ImportAction::Create
     );
     let event_id = applied.result.event_id.clone().expect("event PROD");
-    sqlx::query("UPDATE events SET status='active' WHERE id=?1")
-        .bind(&event_id)
-        .execute(crate::db::pool())
-        .await
-        .expect("publicar PROD");
+    let version_id = applied.result.version_id.as_deref().expect("revisão PROD");
+    crate::custom_event_manifest::publish_working_revision(&event_id, Some(version_id), &actor)
+        .await.expect("publicar PROD");
     let pool_id = uuid::Uuid::new_v4().to_string();
-    sqlx::query("INSERT INTO pools(id,event_id,name,invite_code,created_by) VALUES(?1,?2,'Pool de promoção','package-smoke-invite',?3)")
+    sqlx::query("INSERT INTO pools(id,event_id,name,invite_code,created_by,event_version_id) VALUES(?1,?2,'Pool de promoção','package-smoke-invite',?3,?4)")
                 .bind(&pool_id)
                 .bind(&event_id)
                 .bind(&actor)
+                .bind(version_id)
                 .execute(crate::db::pool())
                 .await
                 .expect("pool de promoção");

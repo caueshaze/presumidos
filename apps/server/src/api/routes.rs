@@ -155,6 +155,35 @@ pub fn router() -> Router {
         .route("/predictions/reopened", get(my_prediction_overrides))
         .route("/scoring/my-points", get(my_match_points))
         .route("/admin/overview", get(admin_overview))
+        .route(
+            "/admin/artists",
+            get(admin_artists).post(admin_artist_create),
+        )
+        .route("/admin/artists/{id}/update", post(admin_artist_update))
+        .route("/admin/artists/{id}/delete", post(admin_artist_delete))
+        .route("/admin/artists/{id}/image", post(admin_artist_image_upload))
+        .route(
+            "/admin/artists/{id}/image/remove",
+            post(admin_artist_image_remove),
+        )
+        .route(
+            "/admin/events/{event_id}/items/{item_id}/options/{option_id}/artists",
+            post(admin_option_artists),
+        )
+        .route(
+            "/admin/events/bulk-import/preview",
+            post(admin_bulk_preview).layer(axum::extract::DefaultBodyLimit::max(
+                12 * 1024 * 1024 + 65536,
+            )),
+        )
+        .route(
+            "/admin/events/bulk-import/apply",
+            post(admin_bulk_apply).layer(axum::extract::DefaultBodyLimit::max(8192)),
+        )
+        .route(
+            "/admin/events/bulk-import/{plan_id}/report",
+            get(admin_bulk_report),
+        )
         .route("/admin/events", get(admin_events))
         .route("/admin/events/{event_id}/delete", post(admin_event_delete))
         .route(
